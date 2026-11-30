@@ -8,6 +8,7 @@ import { ToastProvider } from "../../../components/ui/toast";
 // The page's <title> needs a Helmet provider; what it says is not this test's question.
 vi.mock("../../../components/common/PageMeta", () => ({ default: () => null }));
 import { ordersDeskService, type DeliveryRules, type LiveBoard, type OrderIssue } from "../services/ordersDeskService";
+import { marketplaceService } from "../../marketplace/services/marketplaceService";
 import AdminOrdersDeskPage, { LIVE_POLL_MS } from "./AdminOrdersDeskPage";
 
 /**
@@ -56,6 +57,8 @@ beforeEach(() => {
   vi.spyOn(ordersDeskService, "live").mockResolvedValue(envelope(BOARD));
   vi.spyOn(ordersDeskService, "rules").mockResolvedValue(envelope(RULES));
   vi.spyOn(ordersDeskService, "issues").mockResolvedValue(envelope([ISSUE], { open: 1, total: 1 }));
+  vi.spyOn(ordersDeskService, "pause").mockResolvedValue(envelope({ active: false }));
+  vi.spyOn(marketplaceService, "cities").mockResolvedValue(envelope([{ id: "c-lhr", name: "Lahore", shops_count: 4 }, { id: "c-khi", name: "Karachi", shops_count: 2 }]));
 });
 afterEach(() => { client.clear(); vi.restoreAllMocks(); });
 
@@ -96,5 +99,26 @@ describe("delivery & fees", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save rules" })); });
 
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ default_min_order: null, rider_cash_limit: 15000, below_minimum: "fee" }));
+  });
+});
+
+describe("pausing online orders", () => {
+  it("pauses deliveries in the cities picked, until switched back on", async () => {
+    const start = vi.spyOn(ordersDeskService, "startPause").mockResolvedValue(envelope({ active: true }));
+    mount("/admin/orders?tab=rules");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Lahore" }));
+    fireEvent.change(screen.getByLabelText("For how long"), { target: { value: "" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pause deliveries" })); });
+
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ delivery_only: true, city_ids: ["c-lhr"], until: null }));
+  });
+
+  it("says a pause at the top of the desk, whichever tab is open", async () => {
+    vi.spyOn(ordersDeskService, "pause").mockResolvedValue(envelope({ active: true, delivery_only: true, reason: "Heavy rain.", until: null, cities: [{ id: "c-lhr", name: "Lahore" }] }));
+    mount("/admin/orders");
+    const banner = await screen.findByTestId("pause-banner");
+    expect(banner.textContent).toContain("Deliveries are paused");
+    expect(banner.textContent).toContain("Lahore");
   });
 });

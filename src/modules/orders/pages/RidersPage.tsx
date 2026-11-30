@@ -320,7 +320,9 @@ export default function RidersPage() {
                     </div>
                   </td>
                   <td className="px-5 py-3 text-right">
-                    {(r.cash_in_hand ?? 0) > 0 && (
+                    {/* Cash to take in — or, on prepaid orders a pool rider
+                        carried, their fees to pay out. Either is a settle. */}
+                    {((r.cash_in_hand ?? 0) > 0 || (r.unsettled_orders ?? 0) > 0) && (
                       <button
                         className={ROW_ACTION}
                         onClick={() => {
@@ -446,12 +448,14 @@ export default function RidersPage() {
                 is already in the shop's income. The figure to hand in says which.
               */}
               <p className="text-theme-xs text-gray-500 dark:text-gray-400" data-to-hand-in>
-                {(statement.data?.rider_earned ?? 0) > 0
-                  ? `Of that, ${money(statement.data?.rider_earned ?? 0)} is the rider's own delivery fees — they keep it, so ${money(statement.data?.to_hand_in ?? 0)} comes to the till.`
-                  : "The delivery fees on these orders are the shop's — all of it comes to the till."}
+                {(statement.data?.to_hand_in ?? 0) < 0
+                  ? `These include orders paid by transfer, where the rider collected nothing. You owe the rider ${money(Math.abs(statement.data?.to_hand_in ?? 0))} in delivery fees — it is paid out of the till when you settle.`
+                  : (statement.data?.rider_earned ?? 0) > 0
+                    ? `Of that, ${money(statement.data?.rider_earned ?? 0)} is the rider's own delivery fees — they keep it, so ${money(statement.data?.to_hand_in ?? 0)} comes to the till.`
+                    : "The delivery fees on these orders are the shop's — all of it comes to the till."}
               </p>
 
-              <div>
+              {(statement.data?.to_hand_in ?? 0) >= 0 && <div>
                 <Label>Amount actually paid (optional)</Label>
                 <Input
                   type="number"
@@ -459,7 +463,7 @@ export default function RidersPage() {
                   onChange={(e) => setPaid(e.target.value)}
                   placeholder={String(statement.data?.to_hand_in ?? statement.data?.cash_in_hand ?? 0)}
                 />
-              </div>
+              </div>}
               <div>
                 <Label>Note (optional)</Label>
                 <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Evening count" />

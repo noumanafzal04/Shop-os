@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from "../../../common/api/client";
+import { apiDelete, apiGet, apiPost, apiPut } from "../../../common/api/client";
 
 /**
  * THE ORDERS DESK — the marketplace's open orders as they happen, customers'
@@ -16,6 +16,16 @@ export interface DeliveryRules {
   rush_fee_on: boolean;
   accept_within_minutes: number;
   rider_cash_limit: number | null;
+}
+
+/** The platform's pause on ONLINE orders — rain, a strike, a city shut. */
+export interface OnlinePause {
+  active: boolean;
+  reason?: string;
+  until?: string | null;
+  delivery_only?: boolean;
+  city_ids?: string[];
+  cities?: Array<{ id: string; name: string }>;
 }
 
 export type LiveFlag = "shop_slow" | "no_rider" | "transfer_unchecked" | "late";
@@ -85,6 +95,10 @@ export const ISSUE_KIND_LABEL: Record<IssueKind, string> = {
 
 export const ordersDeskService = {
   rules: () => apiGet<DeliveryRules>("/admin/delivery-rules"),
+  pause: () => apiGet<OnlinePause>("/admin/online-pause"),
+  startPause: (body: { reason: string; until: string | null; delivery_only: boolean; city_ids: string[] }) =>
+    apiPost<OnlinePause>("/admin/online-pause", body),
+  stopPause: () => apiDelete<OnlinePause>("/admin/online-pause"),
   saveRules: (body: Partial<DeliveryRules>) => apiPut<DeliveryRules>("/admin/delivery-rules", body),
   live: (filters: LiveFilters) =>
     apiGet<LiveBoard>("/admin/live-orders", { params: Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) }),

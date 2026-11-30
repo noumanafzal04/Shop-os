@@ -8,7 +8,9 @@ import Label from "../../../components/form/Label";
 import { useToast } from "../../../components/ui/toast";
 import { FilterTabs } from "../../../components/ui/tabs/FilterTabs";
 import { platformMoney } from "../../../common/format/currency";
+import { marketplaceService } from "../../marketplace/services/marketplaceService";
 import { useDebouncedValue } from "../../../common/hooks/useDebouncedValue";
+import { shopDateTime } from "../../../common/format/date";
 import { FilterBar, FilterSelect, type AppliedFilter } from "../../../components/ui/filters";
 import { useUrlFilters } from "../../../common/hooks/useUrlFilters";
 import { AlertIcon, ChatIcon, TimeIcon, TruckIcon } from "../../../icons";
@@ -20,6 +22,7 @@ import {
   type DeliveryRules,
   type IssueOutcome,
   type LiveFilters,
+  type OnlinePause,
   type LiveFlag,
   type LiveOrder,
   type OrderIssue,
@@ -63,10 +66,16 @@ export default function AdminOrdersDeskPage() {
         title="Orders & delivery"
         subtitle="Every open order on the marketplace, the problems customers report, and what a delivery costs."
       />
+      <PauseBanner onOpen={() => patch({ tab: "rules" })} />
       <FilterTabs tabs={TABS} value={tab} onChange={(k) => patch({ tab: k === "live" ? null : k })} className="mb-5" label="Show" />
       {tab === "live" && <LiveTab />}
       {tab === "problems" && <ProblemsTab />}
-      {tab === "rules" && <RulesTab />}
+      {tab === "rules" && (
+        <div className="space-y-5">
+          <PauseCard />
+          <RulesTab />
+        </div>
+      )}
     </>
   );
 }
@@ -411,6 +420,135 @@ function RulesTab() {
         <Button onClick={() => save.mutate()} disabled={save.isPending}>Save rules</Button>
         <Button variant="outline" onClick={() => setDraft(null)} disabled={save.isPending}>Undo changes</Button>
       </div>
+    </Card>
+  );
+}
+
+// ── Pausing online orders ───────────────────────────────────────────────
+
+const usePause = () => useQuery({ queryKey: ["admin", "online-pause"], queryFn: async () => (await ordersDeskService.pause()).data, refetchInterval: 60_000 });
+
+const untilWords = (until?: string | null) => (until ? `until ${shopDateTime(until)}` : "until you switch it back on");
+
+/** Said at the top of the desk whichever tab is open — a pause nobody can see is a pause nobody lifts. */
+function PauseBanner({ onOpen }: { onOpen: () => void }) {
+  const pause = usePause();
+  const p = pause.data;
+  if (!p?.active) return null;
+  const where = (p.cities ?? []).length > 0 ? (p.cities ?? []).map((c) => c.name).join(", ") : "everywhere";
+  return (
+    <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-300 bg-warning-50 px-4 py-3 dark:border-warning-500/30 dark:bg-warning-500/10" data-testid="pause-banner">
+      <p className="text-theme-sm text-warning-800 dark:text-warning-300">
+        <span className="font-semibold">{p.delivery_only ? "Deliveries are paused" : "Online orders are paused"}</span> · {where} · {untilWords(p.until)}. {p.reason}
+      </p>
+      <Button size="sm" variant="outline" onClick={onOpen}>Change</Button>
+    </div>
+  );
+}
+
+/**
+ * "Rainy days, or any other situation": stop deliveries (or every online
+ * order) everywhere or in some cities, for a while or until switched back.
+ * A shop's own counter, phone and WhatsApp orders are never touched.
+ */
+function PauseCard() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const pause = usePause();
+  const cities = useQuery({ queryKey: ["market", "cities"], queryFn: async () => (await marketplaceService.cities()).data, staleTime: 300_000 });
+  const [reason, setReason] = useState("Heavy rain — riders are off the road.");
+  const [deliveryOnly, setDeliveryOnly] = useState(true);
+  const [hours, setHours] = useState<string>("2");
+  const [picked, setPicked] = useState<string[]>([]);
+  const reread = () => qc.invalidateQueries({ queryKey: ["admin", "online-pause"] });
+  const start = useMutation({
+    mutationFn: () => ordersDeskService.startPause({
+      reason: reason.trim(),
+      until: hours === "" ? null : new Date(Date.now() + Number(hours) * 3_600_000).toISOString(),
+      delivery_only: deliveryOnly,
+      city_ids: picked,
+    }),
+    onSuccess: (r) => toast.success(r.message),
+    onError: (e) => toast.error(say(e)),
+    onSettled: reread,
+  });
+  const stop = useMutation({
+    mutationFn: () => ordersDeskService.stopPause(),
+    onSuccess: (r) => toast.success(r.message),
+    onError: (e) => toast.error(say(e)),
+    onSettled: reread,
+  });
+  const p: OnlinePause | undefined = pause.data;
+
+  return (
+    <Card className="p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="font-semibold text-gray-800 dark:text-white/90">Pause online orders</h3>
+          <p className="text-theme-sm text-gray-500 dark:text-gray-400">Rain, a strike, a city shut — customers are told on the home screen, and shops&rsquo; own counter and phone orders carry on.</p>
+        </div>
+        {p?.active ? <Pill tone="amber">Paused {untilWords(p.until)}</Pill> : <Pill tone="green">Taking orders</Pill>}
+      </div>
+
+      {p?.active ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-theme-sm text-gray-700 dark:text-gray-300">
+            {p.delivery_only ? "Deliveries" : "All online orders"} · {(p.cities ?? []).length > 0 ? (p.cities ?? []).map((c) => c.name).join(", ") : "everywhere"} · “{p.reason}”
+          </p>
+          <Button size="sm" onClick={() => stop.mutate()} disabled={stop.isPending}>Switch orders back on</Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2" data-testid="pause-form">
+          <div className="md:col-span-2">
+            <Label htmlFor="pause-reason">What customers read</Label>
+            <Input id="pause-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <div>
+            <Label>What stops</Label>
+            <div className="flex gap-2" role="radiogroup" aria-label="What stops">
+              {[{ v: true, l: "Deliveries only" }, { v: false, l: "All online orders" }].map((o) => (
+                <button key={o.l} type="button" role="radio" aria-checked={deliveryOnly === o.v} onClick={() => setDeliveryOnly(o.v)}
+                  className={`h-11 flex-1 rounded-lg border px-3 text-theme-sm font-medium ${deliveryOnly === o.v ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" : "border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300"}`}>
+                  {o.l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="pause-hours">For how long</Label>
+            <select id="pause-hours" value={hours} onChange={(e) => setHours(e.target.value)} className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm dark:border-gray-700 dark:text-white/90">
+              <option value="1">1 hour</option>
+              <option value="2">2 hours</option>
+              <option value="4">4 hours</option>
+              <option value="12">12 hours</option>
+              <option value="">Until I switch it back on</option>
+            </select>
+          </div>
+          <div className="md:col-span-2">
+            <Label>Where</Label>
+            <div className="flex flex-wrap gap-2" aria-label="Cities">
+              <button type="button" aria-pressed={picked.length === 0} onClick={() => setPicked([])}
+                className={`rounded-full border px-3 py-1 text-theme-sm ${picked.length === 0 ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" : "border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300"}`}>
+                Everywhere
+              </button>
+              {(cities.data ?? []).filter((c) => c.shops_count > 0).map((c) => {
+                const on = picked.includes(c.id);
+                return (
+                  <button key={c.id} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== c.id) : [...picked, c.id])}
+                    className={`rounded-full border px-3 py-1 text-theme-sm ${on ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" : "border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300"}`}>
+                    {c.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="md:col-span-2">
+            <Button onClick={() => start.mutate()} disabled={start.isPending || reason.trim().length < 3}>
+              {deliveryOnly ? "Pause deliveries" : "Pause all online orders"}
+            </Button>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
