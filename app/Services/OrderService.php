@@ -30,6 +30,7 @@ use App\Support\Geo;
 use App\Support\ModifierResolver;
 use App\Support\OrderCharges;
 use App\Support\Permissions;
+use App\Support\PlatformPause;
 use App\Support\PlatformSettings;
 use App\Support\ServiceZones;
 use App\Support\ShopDay;
@@ -246,6 +247,30 @@ class OrderService
                 'This shop takes cash on delivery only — it has not given an account to transfer to.',
                 'TRANSFER_UNAVAILABLE',
             );
+        }
+
+        // ONE TRANSFER, ONE ORDER. The reference is only what the customer
+        // typed; the same one on a second order at the same shop is either a
+        // mistake or somebody paying once and ordering twice. Refused before
+        // the shop has to notice it in its own account.
+        if (! $counter && ($data['payment_method'] ?? null) === 'transfer' && trim((string) ($data['payment_reference'] ?? '')) !== '') {
+            $used = Order::withoutTenancy()
+                ->where('tenant_id', $shop->id)
+                ->where('payment_method', 'transfer')
+                ->where('payment_reference', trim((string) $data['payment_reference']))
+                ->where('status', '!=', OrderStatus::Cancelled->value)
+                ->value('order_number');
+            if ($used !== null) {
+                throw DomainException::unprocessable(
+                    "This transaction ID was already used for order {$used}. Check it, or pay cash on delivery.",
+                    'TRANSFER_REFERENCE_USED',
+                );
+            }
+        }
+
+        // The platform's own pause — rain, a strike — above any shop's.
+        if (! $counter) {
+            PlatformPause::assertTakes($shop, (string) $data['fulfillment_type']);
         }
 
         // Fulfillment config: each business chooses pickup / delivery / both.

@@ -1136,7 +1136,7 @@ class RiderService
     {
         $cards = $this->cardIds($profile);
         if ($cards === []) {
-            return ['deliveries' => 0, 'earned' => 0.0, 'cash_in_hand' => 0.0, 'to_hand_in' => 0.0, 'cash_orders' => 0, 'by_shop' => []];
+            return ['deliveries' => 0, 'earned' => 0.0, 'cash_in_hand' => 0.0, 'to_hand_in' => 0.0, 'owed_to_you' => 0.0, 'cash_orders' => 0, 'by_shop' => []];
         }
 
         $delivered = Order::withoutTenancy()
@@ -1145,6 +1145,16 @@ class RiderService
             ->when($from !== null, fn ($q) => $q->whereDate('delivered_at', '>=', $from))
             ->when($to !== null, fn ($q) => $q->whereDate('delivered_at', '<=', $to))
             ->with('tenant:id,business_name')
+            ->get();
+
+        // Fees on PREPAID orders (a transfer) the rider carried from the pool:
+        // collected nothing at the door, so the shop owes them the fee.
+        $owed = Order::withoutTenancy()
+            ->whereIn('rider_id', $cards)
+            ->whereNotNull('delivered_at')
+            ->whereNull('rider_settlement_id')
+            ->where('payment_method', '!=', 'cod')
+            ->where('rider_self_claimed', true)
             ->get();
 
         // Cash in hand ignores the date filter ON PURPOSE. "What am I holding"
@@ -1167,7 +1177,11 @@ class RiderService
             // WHAT GOES BACK TO THE SHOPS: the cash, less the fees that are the
             // rider's to keep. The shop's statement already said this
             // (`to_hand_in`); the rider's own screen only had the gross.
-            'to_hand_in' => round((float) $holding->sum(fn (Order $o) => (float) $o->total - $o->feeToTheRider()), 2),
+            // Less what the shops owe them on prepaid deliveries — the same net
+            // the shop's settle arrives at. Negative: the shops pay the rider.
+            'to_hand_in' => round((float) $holding->sum(fn (Order $o) => (float) $o->total - $o->feeToTheRider())
+                - (float) $owed->sum(fn (Order $o) => $o->feeToTheRider()), 2),
+            'owed_to_you' => round((float) $owed->sum(fn (Order $o) => $o->feeToTheRider()), 2),
             'cash_orders' => $holding->count(),
             'by_shop' => $holding->groupBy('tenant_id')->map(fn ($rows, $id) => [
                 'shop' => $rows->first()->tenant?->business_name,
@@ -1196,12 +1210,15 @@ class RiderService
         }
 
         return DB::transaction(function () use ($shop, $card, $staff, $amountPaid, $note): RiderSettlement {
+            // The cash orders AND the prepaid ones a pool rider carried: on a
+            // transfer the rider collected nothing, so their fee is in the
+            // SHOP's account and is paid to them here (Order::owedToTheRider).
             $orders = Order::withoutTenancy()
                 ->where('tenant_id', $shop->id)
                 ->where('rider_id', $card->id)
                 ->whereNotNull('delivered_at')
                 ->whereNull('rider_settlement_id')
-                ->where('payment_method', 'cod')
+                ->where(fn ($q) => $q->where('payment_method', 'cod')->orWhere('rider_self_claimed', true))
                 ->lockForUpdate()
                 ->get();
 
@@ -1209,7 +1226,7 @@ class RiderService
                 throw DomainException::unprocessable('This rider is not holding any cash for you.', 'RIDER_NOTHING_TO_SETTLE');
             }
 
-            $cash = round((float) $orders->sum(fn (Order $o) => (float) $o->total), 2);
+            $cash = round((float) $orders->sum(fn (Order $o) => $o->payment_method === 'cod' ? (float) $o->total : 0.0), 2);
             // A pool rider keeps the fee and hands in the rest; a shop's own
             // rider hands in all of it, the fee being the shop's (#ON1). So a
             // blank amount means what is owed, not everything collected.
@@ -1242,6 +1259,22 @@ class RiderService
             // already is — so it is a drawer movement, which no book of sales
             // reads. No drawer open: nothing to move, as everywhere else.
             $handedIn = round((float) $settlement->amount_paid, 2);
+
+            // THE SHOP OWES THE RIDER — more fees on prepaid orders than cash
+            // brought in. Paid out of the drawer, said as what it is. Not an
+            // expense: the fee was never the shop's income (#ON1); it came in
+            // with the transfer and goes out to whom it belongs.
+            if ($handedIn < 0) {
+                app(RecordCashMovementAction::class)->record($staff, [
+                    'type' => 'paid_out',
+                    'amount' => abs($handedIn),
+                    'reason' => 'Delivery fees paid to a rider',
+                    'note' => "{$card->name} · {$orders->count()} ".($orders->count() === 1 ? 'order' : 'orders'),
+                    'source_type' => 'rider_settlement',
+                    'source_id' => $settlement->id,
+                ]);
+            }
+
             if ($handedIn > 0) {
                 app(RecordCashMovementAction::class)->record($staff, [
                     'type' => 'rider_in',

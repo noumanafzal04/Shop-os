@@ -15,6 +15,7 @@ use App\Support\BusinessTypes;
 use App\Support\Currencies;
 use App\Support\Geo;
 use App\Support\OrderCharges;
+use App\Support\PlatformPause;
 use App\Support\ServiceZones;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -1231,6 +1232,9 @@ class MarketplaceController extends Controller
             'featured' => $this->withPreviews($serialize($featuredShops), $featuredShops),
             'banners' => $banners,
             'hero' => $hero,
+            // The platform's pause for this shopper's city, said on the home
+            // screen before they fill a basket. Null = ordering as normal.
+            'pause' => PlatformPause::said($data['city_id'] ?? null),
             'nearby' => $this->withPreviews($serialize($nearbyShops), $nearbyShops),
             'top_rated' => $serialize($topRated),
             'deals' => $deals,
@@ -1584,6 +1588,8 @@ class MarketplaceController extends Controller
                     ? (string) $tenant->setting('transfer_details')
                     : null,
                 'takes_transfer' => trim((string) $tenant->setting('transfer_details')) !== '',
+                // Rain or a strike: online orders paused by the platform here.
+                'platform_pause' => PlatformPause::said($tenant->city_id),
                 'accepts_orders' => $tenant->sellsOnline(),
                 'service_area' => $tenant->setting('service_area'),
                 'gallery' => GalleryImage::withoutTenancy()

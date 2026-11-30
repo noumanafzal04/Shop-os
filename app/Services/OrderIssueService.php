@@ -9,6 +9,7 @@ use App\Models\OrderIssue;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Permissions;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 
 /**
@@ -53,7 +54,25 @@ class OrderIssueService
             throw DomainException::unprocessable($why, 'ISSUE_NOT_OPEN');
         }
 
-        $issue = OrderIssue::query()->create([
+        try {
+            $issue = $this->create($customer, $order, $kind, $note);
+        } catch (QueryException $e) {
+            // Two taps that both got past `whyNot`: the unique order_id is the
+            // real guard, and the second tap hears the same answer as a third.
+            if ((string) $e->getCode() === '23000') {
+                throw DomainException::unprocessable('A problem was already reported on this order.', 'ISSUE_NOT_OPEN');
+            }
+            throw $e;
+        }
+
+        $this->tellTheShop($order, $issue, $kind);
+
+        return $issue;
+    }
+
+    private function create(User $customer, Order $order, string $kind, ?string $note): OrderIssue
+    {
+        return OrderIssue::query()->create([
             'tenant_id' => $order->tenant_id,
             'order_id' => $order->id,
             'customer_id' => $customer->id,
@@ -61,7 +80,10 @@ class OrderIssueService
             'status' => 'open',
             'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
         ]);
+    }
 
+    private function tellTheShop(Order $order, OrderIssue $issue, string $kind): void
+    {
         $shop = Tenant::query()->find($order->tenant_id);
         if ($shop !== null) {
             $this->notifications->notifyWhoCanAct(
@@ -75,8 +97,6 @@ class OrderIssueService
                 $order->branch_id,
             );
         }
-
-        return $issue;
     }
 
     /**

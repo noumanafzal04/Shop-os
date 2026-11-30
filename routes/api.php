@@ -1333,6 +1333,10 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
             Route::middleware('permission:orders.oversee')->group(function (): void {
                 Route::get('/delivery-rules', [DeliveryRulesController::class, 'show']);
                 Route::put('/delivery-rules', [DeliveryRulesController::class, 'update']);
+                // Rain, a strike: pause ONLINE orders (everywhere or some cities).
+                Route::get('/online-pause', [DeliveryRulesController::class, 'pause']);
+                Route::post('/online-pause', [DeliveryRulesController::class, 'startPause']);
+                Route::delete('/online-pause', [DeliveryRulesController::class, 'stopPause']);
                 Route::get('/live-orders', [LiveOrdersController::class, 'index']);
                 Route::post('/live-orders/{id}/cancel', [LiveOrdersController::class, 'cancel']);
                 Route::get('/order-issues', [OrderIssueController::class, 'index']);

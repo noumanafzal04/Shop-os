@@ -364,4 +364,40 @@ class TheRiderIsHoldingTheCashTest extends TestCase
         $this->assertContains($pool, array_column($board['offers'], 'id'));
         $this->as($this->rider)->postJson("/api/v1/rider/jobs/{$pool}/accept")->assertOk();
     }
+
+    public function test_a_pool_rider_who_carried_a_transfer_order_is_paid_their_fee_at_settle(): void
+    {
+        $this->shop->forceFill(['settings' => array_merge($this->shop->settings ?? [], ['transfer_details' => 'JazzCash 0300 1234567'])])->save();
+        $cardId = $this->card();
+        $this->as($this->rider)->putJson('/api/v1/rider/pool', ['is_platform' => true])->assertOk();
+
+        // Paid ahead by transfer; the rider takes it from the pool, collects nothing.
+        $order = $this->as($this->customer)->postJson('/api/v1/customer/orders', [
+            'shop_slug' => $this->shop->slug, 'fulfillment_type' => 'delivery',
+            'delivery_address' => 'House 9, Model Town', 'latitude' => 31.48, 'longitude' => 74.32,
+            'payment_method' => 'transfer', 'payment_reference' => 'TX-POOL-1',
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+        ])->assertCreated()->json('data');
+        $this->as($this->owner)->postJson("/api/v1/orders/{$order['id']}/payment-received")->assertOk();
+        $this->as($this->owner)->postJson("/api/v1/orders/{$order['id']}/advance", ['status' => 'confirmed'])->assertOk();
+        $this->as($this->rider)->postJson('/api/v1/rider/ping', ['latitude' => 31.52, 'longitude' => 74.35])->assertOk();
+        $this->as($this->rider)->postJson("/api/v1/rider/jobs/{$order['id']}/accept")->assertOk();
+        $this->as($this->rider)->postJson("/api/v1/rider/jobs/{$order['id']}/pick-up")->assertOk();
+        $otp = Order::withoutTenancy()->find($order['id'])->delivery_otp;
+        $this->as($this->rider)->postJson("/api/v1/rider/jobs/{$order['id']}/deliver", ['code' => $otp])->assertOk();
+
+        // The rider's screen: nothing in hand, Rs 100 owed to them.
+        $earn = $this->as($this->rider)->getJson('/api/v1/rider/earnings')->json('data');
+        $this->assertEquals(0, $earn['cash_in_hand']);
+        $this->assertEquals(100, $earn['owed_to_you']);
+        $this->assertEquals(-100, $earn['to_hand_in']);
+
+        // The shop's statement agrees, and settling pays the rider.
+        $statement = $this->as($this->owner)->getJson("/api/v1/riders/{$cardId}/statement")->json('data');
+        $this->assertEquals(-100, $statement['to_hand_in']);
+        $settled = $this->as($this->owner)->postJson("/api/v1/riders/{$cardId}/settle")->assertCreated()->json('data');
+        $this->assertEquals(-100, (float) $settled['amount_paid']);
+        $this->assertEquals(100, (float) $settled['rider_earned']);
+        $this->assertEquals(0, $this->as($this->rider)->getJson('/api/v1/rider/earnings')->json('data.owed_to_you'));
+    }
 }

@@ -34,7 +34,9 @@ class RiderController extends Controller
                 // cash, and not yet handed back — one query, no running total
                 // to keep true. See the rider_settlements migration.
                 'orders as unsettled_orders' => fn ($q) => $q
-                    ->whereNotNull('delivered_at')->whereNull('rider_settlement_id')->where('payment_method', 'cod'),
+                    ->whereNotNull('delivered_at')->whereNull('rider_settlement_id')
+                    // …and prepaid ones a pool rider carried: their fee is owed TO them.
+                    ->where(fn ($w) => $w->where('payment_method', 'cod')->orWhere('rider_self_claimed', true)),
             ])
             ->withSum([
                 'orders as cash_in_hand' => fn ($q) => $q
@@ -133,11 +135,12 @@ class RiderController extends Controller
             ->where('rider_id', $rider->id)
             ->whereNotNull('delivered_at')
             ->whereNull('rider_settlement_id')
-            ->where('payment_method', 'cod')
+            // Cash orders, and prepaid ones a pool rider carried (their fee is owed to them).
+            ->where(fn ($q) => $q->where('payment_method', 'cod')->orWhere('rider_self_claimed', true))
             ->orderBy('delivered_at')
-            ->get(['id', 'order_number', 'total', 'delivery_fee', 'rider_self_claimed', 'delivered_at']);
+            ->get(['id', 'order_number', 'total', 'delivery_fee', 'payment_method', 'rider_self_claimed', 'delivered_at']);
 
-        $cash = round((float) $orders->sum(fn (Order $o) => (float) $o->total), 2);
+        $cash = round((float) $orders->sum(fn (Order $o) => $o->payment_method === 'cod' ? (float) $o->total : 0.0), 2);
         $earned = round((float) $orders->sum(fn (Order $o) => $o->feeToTheRider()), 2);
 
         // The card's own totals, from the rows above — `index()` loads them as

@@ -11,6 +11,7 @@ use App\Services\FcmSender;
 use App\Services\OtpService;
 use App\Services\SmsSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -78,5 +79,19 @@ class OtpDeliveryTest extends TestCase
         (new SendChannelNotification($n->id, 'email'))->handle(
             app(FcmSender::class), app(SmsSender::class), app(EmailSender::class),
         );
+    }
+
+    public function test_production_never_hands_out_the_code_even_with_debug_left_on(): void
+    {
+        $user = User::factory()->create(['email' => 'prod-otp@example.com']);
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        config(['app.debug' => true]);
+        $local = $this->postJson('/api/v1/auth/otp/request', ['identifier' => $user->email, 'purpose' => 'login'])->assertOk();
+        $this->assertNotEmpty($local->json('data.debug_code'), 'the local flow is still testable');
+
+        $this->app['env'] = 'production';
+        $prod = $this->postJson('/api/v1/auth/otp/request', ['identifier' => $user->email, 'purpose' => 'login'])->assertOk();
+        $this->assertNull($prod->json('data.debug_code'));
     }
 }

@@ -301,4 +301,17 @@ class AnOrderCarriesItsChargesTest extends TestCase
         $this->as($admin)->putJson('/api/v1/admin/delivery-rules', ['default_min_order' => null, 'rider_cash_limit' => null])->assertOk();
         $this->assertNull($this->as($admin)->getJson('/api/v1/admin/delivery-rules')->json('data.default_min_order'));
     }
+
+    public function test_one_transfer_pays_for_one_order(): void
+    {
+        $this->settings(['transfer_details' => 'JazzCash 0300 1234567']);
+        $first = $this->place(['payment_method' => 'transfer', 'payment_reference' => 'TX-ONCE-1'], 5)->assertCreated()->json('data');
+
+        $this->place(['payment_method' => 'transfer', 'payment_reference' => 'TX-ONCE-1'], 5)
+            ->assertStatus(422)->assertJsonPath('meta.error_code', 'TRANSFER_REFERENCE_USED');
+
+        // A cancelled order gives its reference back.
+        $this->as($this->owner)->postJson("/api/v1/orders/{$first['id']}/cancel", ['reason' => 'No money arrived'])->assertOk();
+        $this->place(['payment_method' => 'transfer', 'payment_reference' => 'TX-ONCE-1'], 5)->assertCreated();
+    }
 }

@@ -57,8 +57,11 @@ class OtpService
         $this->deliver($identifier, $code, $purpose);
 
         // Exposed only in local/debug so the flow is testable before
-        // SMS/email providers land in Step 15.
-        if (config('app.debug')) {
+        // SMS/email providers land in Step 15 — and NEVER in production,
+        // whatever APP_DEBUG says: one forgotten `true` there would hand any
+        // account's login code to whoever asks for it (the readiness check
+        // warns about the flag; this makes the warning not the only fence).
+        if (config('app.debug') && ! app()->environment('production')) {
             $otp->setAttribute('debug_code', $code);
         }
 

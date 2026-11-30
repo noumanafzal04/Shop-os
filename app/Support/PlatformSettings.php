@@ -105,6 +105,10 @@ class PlatformSettings
             // A pool rider holding this much cash is offered no more
             // cash-on-delivery jobs until they hand it in. Null = no limit.
             'rider_cash_limit' => null,
+            // RAIN, A STRIKE, A CITY SHUT: online orders paused by the
+            // platform, everywhere or in some cities, deliveries only or
+            // everything. See PlatformPause. Null = not paused.
+            'online_pause' => null,
         ];
     }
 

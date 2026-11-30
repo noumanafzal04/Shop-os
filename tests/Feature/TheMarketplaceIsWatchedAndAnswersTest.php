@@ -95,6 +95,8 @@ class TheMarketplaceIsWatchedAndAnswersTest extends TestCase
         $this->assertSame('missing_item', $order['issue']['kind']);
         $this->assertFalse($order['can_report_issue']);
         $this->assertDatabaseHas('app_notifications', ['user_id' => $this->owner->id, 'type' => 'order.issue']);
+        // …and the shop reads it on the order itself.
+        $this->assertSame('missing_item', $this->as($this->owner)->getJson("/api/v1/orders/{$id}")->json('data.issue.kind'));
     }
 
     public function test_not_on_a_fresh_order_and_not_long_after_and_never_on_somebody_elses(): void

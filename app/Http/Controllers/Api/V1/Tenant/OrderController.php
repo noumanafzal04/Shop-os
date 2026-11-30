@@ -178,7 +178,9 @@ class OrderController extends Controller
 
     public function show(string $id): JsonResponse
     {
-        return ApiResponse::ok(Order::query()->with('items', 'rider', 'branch')->findOrFail($id));
+        // …and the problem the customer reported with it, so the shop reads it
+        // on the order rather than only in a notification.
+        return ApiResponse::ok(Order::query()->with('items', 'rider', 'branch', 'issue')->findOrFail($id));
     }
 
     /**
