@@ -33,6 +33,13 @@ export interface ShopSettings {
   delivery_enabled: boolean;
   delivery_radius_km: number | null;
   min_order_amount: number | null;
+  /** Below the minimum: `fee` (order anyway, pay the difference — yours) or `refuse`. Null = the marketplace's rule. */
+  below_minimum: "fee" | "refuse" | null;
+  /** Extra a km past `delivery_fee_base_km`. Null = the marketplace's. */
+  delivery_fee_per_km: number | null;
+  delivery_fee_base_km: number | null;
+  /** Where customers send a transfer. Null = cash only. */
+  transfer_details: string | null;
   free_delivery_threshold: number | null;
   prep_time_minutes: number | null;
   delivery_provider: string;

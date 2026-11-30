@@ -228,6 +228,23 @@ function Detail({ order }: { order: Order }) {
           <Row label="Service fee (platform's)" value={money(order.service_fee!)} />
         ) : null}
         <Row label="Total" value={money(order.total)} strong />
+        {/* What the customer reported, and what the platform decided. A
+            refund is the shop's to pay — said here, where the order is. */}
+        {order.issue ? (
+          <View style={s.issue} testID="order-issue">
+            <Text style={s.issueTitle}>
+              {order.issue.status === "open"
+                ? `Customer reported: ${ISSUE_WORDS[order.issue.kind] ?? order.issue.kind}`
+                : order.issue.outcome === "refund"
+                  ? `Refund ${money(order.issue.amount ?? 0)} to the customer`
+                  : order.issue.outcome === "voucher"
+                    ? `Voucher ${order.issue.voucher_code} given (${money(order.issue.amount ?? 0)})`
+                    : "Problem answered — no refund"}
+            </Text>
+            {!!order.issue.note && <Text style={s.issueBody}>“{order.issue.note}”</Text>}
+            {!!order.issue.answer && <Text style={s.issueBody}>{order.issue.answer}</Text>}
+          </View>
+        ) : null}
         <Row
           label="Payment"
           value={
@@ -340,8 +357,21 @@ function Actions({
   );
 }
 
+const ISSUE_WORDS: Record<string, string> = {
+  missing_item: "something was missing",
+  wrong_item: "wrong item",
+  late: "arrived very late",
+  quality: "food or item quality",
+  rider: "problem with the rider",
+  payment: "charged wrongly",
+  other: "something else",
+};
+
 const styles = (c: ThemeColors) =>
   StyleSheet.create({
+    issue: { marginTop: spacing.sm, padding: spacing.md, borderRadius: 12, borderWidth: 1, borderColor: c.warning, gap: 2 },
+    issueTitle: { ...typography.body, color: c.text, fontWeight: "700" },
+    issueBody: { ...typography.small, color: c.textSecondary },
     body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
     card: {
       backgroundColor: c.surface,

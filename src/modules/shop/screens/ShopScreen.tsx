@@ -59,6 +59,10 @@ export function ShopScreen() {
       delivery_enabled: data.delivery_enabled !== false,
       delivery_radius_km: numberOrNull(data.delivery_radius_km),
       min_order_amount: numberOrNull(data.min_order_amount),
+      below_minimum: data.below_minimum === "fee" || data.below_minimum === "refuse" ? data.below_minimum : null,
+      delivery_fee_per_km: numberOrNull(data.delivery_fee_per_km),
+      delivery_fee_base_km: numberOrNull(data.delivery_fee_base_km),
+      transfer_details: typeof data.transfer_details === "string" && data.transfer_details.trim() !== "" ? data.transfer_details : null,
       free_delivery_threshold: numberOrNull(data.free_delivery_threshold),
       prep_time_minutes: numberOrNull(data.prep_time_minutes),
     });
@@ -154,6 +158,42 @@ export function ShopScreen() {
               onChangeText={(t) => set("min_order_amount", numberOrNull(t))}
               keyboardType="numeric"
             />
+            {/* Below the minimum — foodpanda's way is the fee, which comes to you. */}
+            <Text style={s.label}>Below the minimum</Text>
+            <View style={s.choices} accessibilityRole="radiogroup">
+              {([
+                [null, "Marketplace's rule"],
+                ["fee", "Charge a small order fee"],
+                ["refuse", "Refuse the order"],
+              ] as const).map(([value, label]) => {
+                const on = (form.below_minimum ?? null) === value;
+                return (
+                  <Text
+                    key={label}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    onPress={() => set("below_minimum", value)}
+                    style={[s.choice, on ? s.choiceOn : null]}
+                  >
+                    {label}
+                  </Text>
+                );
+              })}
+            </View>
+            <AppTextInput
+              label="Extra per km"
+              placeholder="Marketplace's"
+              value={text(form.delivery_fee_per_km)}
+              onChangeText={(t) => set("delivery_fee_per_km", numberOrNull(t))}
+              keyboardType="numeric"
+            />
+            <AppTextInput
+              label="Km your delivery fee covers"
+              placeholder="Marketplace's"
+              value={text(form.delivery_fee_base_km)}
+              onChangeText={(t) => set("delivery_fee_base_km", numberOrNull(t))}
+              keyboardType="numeric"
+            />
             <AppTextInput
               label="Free delivery over (Rs)"
               placeholder="Never free"
@@ -167,6 +207,14 @@ export function ShopScreen() {
               value={text(form.prep_time_minutes)}
               onChangeText={(t) => set("prep_time_minutes", numberOrNull(t))}
               keyboardType="numeric"
+            />
+
+            <AppTextInput
+              label="Take payment by transfer"
+              placeholder="JazzCash 0300 1234567 (Ali Raza) — empty = cash only"
+              value={form.transfer_details ?? ""}
+              onChangeText={(t) => set("transfer_details", t.trim() === "" ? null : t)}
+              multiline
             />
 
             <Text style={s.note}>
@@ -234,6 +282,19 @@ const text = (v: number | null | undefined) => (v === null || v === undefined ? 
 
 const styles = (c: ThemeColors) =>
   StyleSheet.create({
+    label: { ...typography.small, color: c.textSecondary, fontWeight: "600" },
+    choices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+    choice: {
+      ...typography.small,
+      color: c.text,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.border,
+      overflow: "hidden",
+    },
+    choiceOn: { borderColor: c.primaryPressed, color: c.primaryPressed, fontWeight: "700", backgroundColor: c.primarySoft },
     body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xxl },
     card: {
       backgroundColor: c.surface,

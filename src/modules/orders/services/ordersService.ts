@@ -39,6 +39,16 @@ export interface Order {
   subtotal: string | number;
   discount?: string | number;
   delivery_fee: string | number;
+  /** A problem the customer reported, and the platform's answer. */
+  issue?: {
+    kind: string;
+    note: string | null;
+    status: "open" | "resolved" | "rejected";
+    outcome: "refund" | "voucher" | "none" | null;
+    amount: string | null;
+    voucher_code: string | null;
+    answer: string | null;
+  } | null;
   /** Below the minimum, the difference — the shop's money. */
   small_order_fee?: string | number;
   /** The platform's charge, collected with the order and billed back. */
