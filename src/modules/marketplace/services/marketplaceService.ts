@@ -130,6 +130,8 @@ export interface HomeFeed {
   banners: HomeBanner[];
   /** The top header's slides. Optional: a server older than them sends none. */
   hero?: HeroBanner[];
+  /** The platform paused online orders here (rain, a strike). Null = ordering as normal. */
+  pause?: { delivery_only: boolean; reason: string; until: string | null } | null;
   nearby: PublicShop[];
   top_rated: PublicShop[];
   deals: DealProduct[];

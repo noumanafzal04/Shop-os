@@ -588,6 +588,24 @@ export function CustomerHomeScreen() {
         {/* ── Light content area ────────────────────────────────── */}
         <View style={styles.body}>
           {/*
+            RAIN, A STRIKE: the platform paused online orders in this city.
+            Said before a basket is filled, not at the checkout that refuses it.
+          */}
+          {!!feed.data?.pause && (
+            <View style={styles.pause} accessibilityRole="alert" testID="platform-pause">
+              <Text style={styles.pauseTitle}>
+                {feed.data.pause.delivery_only ? "Deliveries are paused" : "Online orders are paused"}
+                {feed.data.pause.until
+                  ? ` until ${new Date(feed.data.pause.until).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit" })}`
+                  : ""}
+              </Text>
+              <Text style={styles.pauseBody}>
+                {feed.data.pause.reason}
+                {feed.data.pause.delivery_only ? " You can still order for pickup." : ""}
+              </Text>
+            </View>
+          )}
+          {/*
             One request builds this whole screen — banners, nearby, top rated,
             deals. So one failure does not empty a section, it empties the page,
             and the page then says "No shops around here yet" about a city full
@@ -1084,6 +1102,17 @@ function ShopCard({ shop, wide = false, onPress }: { shop: PublicShop; wide?: bo
 
 const makeStyles = (c: ThemeColors, ts: TileSize = tileSize(390)) =>
   StyleSheet.create({
+    pause: {
+      marginHorizontal: spacing.md,
+      marginTop: spacing.md,
+      padding: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: c.warning,
+      backgroundColor: c.warmSoft,
+    },
+    pauseTitle: { ...typography.body, color: c.onWarmSoft, fontWeight: "700" },
+    pauseBody: { ...typography.small, color: c.onWarmSoft, marginTop: 2 },
   scroll: { flex: 1, backgroundColor: c.bg },
   sticky: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   stickySearch: {

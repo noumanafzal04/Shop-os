@@ -20,4 +20,10 @@ describe("the rider's hand-back line", () => {
   it("falls back to the gross for a server that sends no hand-back figure", () => {
     expect(handBackLine({ cash_in_hand: 2000, cash_orders: 1 })).toMatch(/shop's money/);
   });
+
+  it("says the shops owe the rider when transfer orders' fees outweigh the cash", () => {
+    const line = handBackLine({ cash_in_hand: 0, to_hand_in: -100, owed_to_you: 100, cash_orders: 0 });
+    expect(line).toMatch(/shops owe you/);
+    expect(line).toContain("100");
+  });
 });

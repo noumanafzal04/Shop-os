@@ -24,6 +24,8 @@ const shop = (n: number, over: Partial<Shop> = {}): Shop => ({
 });
 
 let mockFeatured: Shop[] = [];
+/** The platform's pause on online orders, as the home call carries it. */
+let mockPause: { delivery_only: boolean; reason: string; until: string | null } | null = null;
 /** page → [shops, last_page] */
 let mockPages: Record<number, [Shop[], number]> = {};
 
@@ -33,7 +35,7 @@ jest.mock("../src/common/api/client", () => ({
   apiGet: jest.fn((url: string, opts?: { params?: Record<string, unknown> }) => {
     if (/\/marketplace\/home/.test(url)) {
       return Promise.resolve({
-        data: { featured: mockFeatured, banners: [], nearby: [], top_rated: [], deals: [], business_types: [] },
+        data: { featured: mockFeatured, banners: [], nearby: [], top_rated: [], deals: [], business_types: [], pause: mockPause },
       });
     }
     if (/\/marketplace\/shops$/.test(url)) {
@@ -140,6 +142,7 @@ async function settle() {
 beforeEach(() => {
   (apiGet as jest.Mock).mockClear();
   mockFeatured = [];
+  mockPause = null;
   mockPages = { 1: [[shop(1), shop(2)], 1] };
   coldStart();
 });
@@ -233,5 +236,22 @@ describe("all shops scrolls on", () => {
 
     expect(calls(/\/marketplace\/shops$/).map((p) => p.page)).toEqual([1, 2]);
     expect(textOf(tree!)).toContain("You've seen every shop near you");
+  });
+});
+
+describe("a pause the platform called", () => {
+  it("is said on the home screen before a basket is filled", async () => {
+    mockPause = { delivery_only: true, reason: "Heavy rain — riders are off the road.", until: null };
+    await render();
+    await settle();
+    const text = textOf(tree!);
+    expect(text).toContain("Deliveries are paused");
+    expect(text).toContain("You can still order for pickup.");
+  });
+
+  it("says nothing on an ordinary day", async () => {
+    await render();
+    await settle();
+    expect(textOf(tree!)).not.toContain("are paused");
   });
 });

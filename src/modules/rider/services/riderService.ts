@@ -108,6 +108,8 @@ export interface RiderEarnings {
    * actually goes back to the shops. Optional: an older server sends none.
    */
   to_hand_in?: number;
+  /** Fees on prepaid (transfer) orders carried from the pool — the shops owe these. */
+  owed_to_you?: number;
   cash_orders: number;
   by_shop: { shop: string | null; orders: number; cash: number }[];
 }

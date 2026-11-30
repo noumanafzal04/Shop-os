@@ -121,7 +121,7 @@ export function RiderEarningsScreen() {
                 <Text style={styles.cashValue}>{money(earnings.data?.cash_in_hand ?? 0)}</Text>
               </View>
               <Text style={styles.cashHint}>
-                {(earnings.data?.cash_in_hand ?? 0) > 0
+                {(earnings.data?.cash_in_hand ?? 0) > 0 || (earnings.data?.owed_to_you ?? 0) > 0
                   ? handBackLine(earnings.data!)
                   : "You are not holding anybody's cash. Everything has been settled."}
               </Text>
@@ -248,9 +248,14 @@ const makeStyles = (c: ThemeColors) =>
  * fees, so the shops are owed less than the cash in the pocket — the rider
  * needs that number, not the gross they then have to work out at the counter.
  */
-export function handBackLine(e: { cash_in_hand: number; to_hand_in?: number; cash_orders: number }): string {
+export function handBackLine(e: { cash_in_hand: number; to_hand_in?: number; owed_to_you?: number; cash_orders: number }): string {
   const orders = `${e.cash_orders} cash order${e.cash_orders === 1 ? "" : "s"}`;
   const back = e.to_hand_in ?? e.cash_in_hand;
+  // Prepaid (transfer) orders carried from the pool: nothing collected, so the
+  // shops owe the rider the fee — more than the cash they hold, here.
+  if (back < 0) {
+    return `The shops owe you ${money(-back)} in delivery fees on orders paid by transfer — they pay it when they settle.`;
+  }
   const kept = Math.round((e.cash_in_hand - back) * 100) / 100;
   return kept > 0
     ? `From ${orders}. Hand ${money(back)} back to the shops — the other ${money(kept)} is your delivery fees.`
