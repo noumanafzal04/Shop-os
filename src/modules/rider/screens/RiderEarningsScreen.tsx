@@ -13,7 +13,7 @@ import { LoadFailed } from "../../../common/ui/LoadFailed";
 import { SkeletonListRow } from "../../../common/ui/Skeleton";
 import { money } from "../../../common/format";
 import { radius, spacing, type ThemeColors, typography, useColors } from "../../../theme";
-import { useRiderEarnings } from "../hooks/useRider";
+import { useRiderEarnings, useRiderHandIns } from "../hooks/useRider";
 
 /**
  * What a rider earned, and what they are still holding.
@@ -60,6 +60,7 @@ export function RiderEarningsScreen() {
   const [menu, setMenu] = React.useState(false);
   const { from, to } = boundsFor(range);
   const earnings = useRiderEarnings(from, to);
+  const handIns = useRiderHandIns();
 
   return (
     <SafeScreen edges={["top", "bottom"]}>
@@ -159,6 +160,28 @@ export function RiderEarningsScreen() {
                 and what you earned stays.
               </Text>
             </View>
+
+            {/* YOUR RECEIPTS — every hand-in a shop recorded, so "I gave it to
+                them" is on your phone, not only in somebody's memory. */}
+            {(handIns.data?.length ?? 0) > 0 && (
+              <>
+                <Text style={styles.caption}>Handed in</Text>
+                <View style={styles.card} testID="hand-ins">
+                  {handIns.data!.slice(0, 10).map((h, i) => (
+                    <View key={h.id} style={[styles.shop, i < Math.min(handIns.data!.length, 10) - 1 && styles.shopDivided]}>
+                      <View style={styles.shopCopy}>
+                        <Text style={styles.shopName} numberOfLines={1}>{handInLine(h)}</Text>
+                        <Text style={styles.shopMeta}>
+                          {h.settled_at ? new Date(h.settled_at).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""}
+                          {h.recorded_by ? ` · recorded by ${h.recorded_by}` : ""}
+                          {h.short_by > 0 ? ` · short ${money(h.short_by)}${h.note ? ` (${h.note})` : ""}` : ""}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </>
+            )}
           </>
         )}
       </ScrollView>
@@ -248,6 +271,13 @@ const makeStyles = (c: ThemeColors) =>
  * fees, so the shops are owed less than the cash in the pocket — the rider
  * needs that number, not the gross they then have to work out at the counter.
  */
+/** One receipt, in words: what changed hands and with which shop. */
+export function handInLine(h: { amount_paid: number; shop: string | null; orders_count: number }): string {
+  const shop = h.shop ?? "a shop";
+  const orders = `${h.orders_count} ${h.orders_count === 1 ? "order" : "orders"}`;
+  return h.amount_paid < 0 ? `${shop} paid you ${money(-h.amount_paid)} · ${orders}` : `Gave ${money(h.amount_paid)} to ${shop} · ${orders}`;
+}
+
 export function handBackLine(e: { cash_in_hand: number; to_hand_in?: number; owed_to_you?: number; cash_orders: number }): string {
   const orders = `${e.cash_orders} cash order${e.cash_orders === 1 ? "" : "s"}`;
   const back = e.to_hand_in ?? e.cash_in_hand;

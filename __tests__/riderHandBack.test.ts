@@ -1,4 +1,4 @@
-import { handBackLine } from "../src/modules/rider/screens/RiderEarningsScreen";
+import { handBackLine, handInLine } from "../src/modules/rider/screens/RiderEarningsScreen";
 
 /**
  * A POOL RIDER IS TOLD WHAT GOES BACK, not just what is in the pocket.
@@ -25,5 +25,10 @@ describe("the rider's hand-back line", () => {
     const line = handBackLine({ cash_in_hand: 0, to_hand_in: -100, owed_to_you: 100, cash_orders: 0 });
     expect(line).toMatch(/shops owe you/);
     expect(line).toContain("100");
+  });
+
+  it("reads each receipt as what changed hands, and with which shop", () => {
+    expect(handInLine({ amount_paid: 2000, shop: "Lahori Karahi", orders_count: 2 })).toMatch(/^Gave Rs 2,000 to Lahori Karahi · 2 orders$/);
+    expect(handInLine({ amount_paid: -100, shop: "Lahori Karahi", orders_count: 1 })).toMatch(/^Lahori Karahi paid you Rs 100 · 1 order$/);
   });
 });

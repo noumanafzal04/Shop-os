@@ -44,6 +44,14 @@ export function useRiderBoard(enabled = true) {
   });
 }
 
+/** The rider's receipts — every hand-in a shop recorded. */
+export function useRiderHandIns() {
+  return useQuery({
+    queryKey: ["rider", "settlements"],
+    queryFn: async () => (await riderService.settlements()).data,
+  });
+}
+
 export function useRiderEarnings(from?: string, to?: string) {
   return useQuery({
     queryKey: ["rider", "earnings", from ?? null, to ?? null],

@@ -146,6 +146,19 @@ export interface ApplyInput {
   is_platform?: boolean;
 }
 
+/** One hand-in a shop recorded: what was owed, what changed hands, who wrote it down. */
+export interface RiderHandIn {
+  id: string;
+  settled_at: string | null;
+  shop: string | null;
+  orders_count: number;
+  expected: number;
+  amount_paid: number;
+  short_by: number;
+  note: string | null;
+  recorded_by: string | null;
+}
+
 export const riderService = {
   me: () => apiGet<{ profile: RiderProfile | null }>("/rider/me"),
   apply: (body: ApplyInput) => apiPost<RiderProfile>("/rider/apply", body),
@@ -187,6 +200,8 @@ export const riderService = {
   board: () => apiGet<RiderBoard>("/rider/board"),
   earnings: (from?: string, to?: string) =>
     apiGet<RiderEarnings>("/rider/earnings", { params: { from, to } }),
+  /** Every hand-in a shop recorded for this rider — their receipts. */
+  settlements: () => apiGet<RiderHandIn[]>("/rider/settlements"),
 
   accept: (id: string) => apiPost<RiderJob>(`/rider/jobs/${id}/accept`, {}),
   decline: (id: string) => apiPost<null>(`/rider/jobs/${id}/decline`, {}),
