@@ -10,7 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -319,6 +319,14 @@ export function BottomSheet({
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       {/*
+        A MODAL IS ITS OWN WINDOW. On Android a <Modal> is drawn in a separate
+        native root that the app's GestureHandlerRootView does not reach, so
+        every gesture inside it was silently dead — the sheet/menu could not be
+        swiped shut ("swipe sae work ni kr aha"). The library needs a root of
+        its own inside each Modal.
+      */}
+      <GestureHandlerRootView style={styles.root}>
+      {/*
         THE KEYBOARD LIFTS THE SHEET. A sheet with a field in it (a review, a
         price) had the keyboard drawn over its bottom half: inside a Modal on
         an edge-to-edge Android nothing resizes for it. Padding by the
@@ -337,6 +345,7 @@ export function BottomSheet({
 
         {dragHandleOnly ? panel : <GestureDetector gesture={pan}>{panel}</GestureDetector>}
       </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
