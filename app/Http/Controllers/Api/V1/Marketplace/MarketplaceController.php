@@ -229,6 +229,23 @@ class MarketplaceController extends Controller
             $query->featuredNow()->orderBy('tenants.featured_rank');
         }
 
+        /*
+         * THE SHOPPER'S SORT COMES FIRST, distance breaks the tie.
+         *
+         * With a pin, the list was ordered by distance and nothing else — so
+         * "Top rated" did nothing for anybody whose location was known, which
+         * is nearly everybody. The chosen sort is now the first ORDER BY and
+         * nearness the second, as the delivery apps do it.
+         */
+        $sort = (string) $request->query('sort', '');
+        if ($sort === 'rating') {
+            // Nulls last: a shop nobody has reviewed sinks rather than disappearing.
+            $query->orderByRaw('rating_avg IS NULL, rating_avg DESC');
+        } elseif ($sort === 'fee') {
+            // Lowest delivery fee first — free delivery at the top.
+            $query->orderBy('tenants.delivery_fee');
+        }
+
         if ($near) {
             $expr = Geo::sqlDistanceKm($lat, $lng);
             $query->selectRaw("tenants.*, CASE WHEN latitude IS NULL OR longitude IS NULL THEN NULL ELSE {$expr} END as distance_km")
@@ -279,11 +296,7 @@ class MarketplaceController extends Controller
                     ->whereNotNull('tenants.latitude')
                     ->whereNotNull('tenants.longitude')
                     ->whereRaw("{$expr} <= CAST(? AS DECIMAL(8,3))", [min((float) $r, 100)]));
-        } elseif ($request->query('sort') === 'rating') {
-            // Nulls last, the same rule the distance sort uses: a shop nobody
-            // has reviewed sinks rather than disappearing.
-            $query->orderByRaw('rating_avg IS NULL, rating_avg DESC');
-        } else {
+        } elseif (! in_array($sort, ['rating', 'fee'], true)) {
             $query->orderBy('business_name');
         }
 

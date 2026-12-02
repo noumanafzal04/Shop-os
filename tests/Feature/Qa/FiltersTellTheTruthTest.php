@@ -510,6 +510,28 @@ class FiltersTellTheTruthTest extends TestCase
         ]);
     }
 
+    public function test_the_shoppers_sort_wins_over_distance_when_the_pin_is_known(): void
+    {
+        // Top rated against distance: karahi (~3 km) gets 4★, books (~2 km)
+        // has 2★ — nearest-first puts books first, Top rated must not.
+        $this->rate($this->shops['karahi'], 4);
+        $rated = $this->shopSlugs(['sort' => 'rating']);
+        $this->assertSame($this->shops['grocer']->slug, $rated[0]);
+        $this->assertLessThan(
+            array_search($this->shops['books']->slug, $rated, true),
+            array_search($this->shops['karahi']->slug, $rated, true),
+            'Top rated did nothing once the pin was known: the 4★ shop came after the nearer 2★ one',
+        );
+
+        // Lowest delivery fee: free (grocer 0) → books 50 → karahi 200.
+        $fee = array_values(array_intersect($this->shopSlugs(['sort' => 'fee']), [$this->shops['grocer']->slug, $this->shops['books']->slug, $this->shops['karahi']->slug]));
+        $this->assertSame([$this->shops['grocer']->slug, $this->shops['books']->slug, $this->shops['karahi']->slug], $fee);
+
+        // No sort: nearest first, as before (books ~2 km before karahi ~3 km).
+        $near = $this->shopSlugs();
+        $this->assertLessThan(array_search($this->shops['karahi']->slug, $near, true), array_search($this->shops['books']->slug, $near, true));
+    }
+
     // ── Readers ─────────────────────────────────────────────────────
 
     private function shopRows(array $query = [], bool $pin = true): array
