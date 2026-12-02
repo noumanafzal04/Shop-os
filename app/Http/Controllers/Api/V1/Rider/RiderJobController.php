@@ -6,6 +6,7 @@ use App\Exceptions\DomainException;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\RiderProfile;
+use App\Models\RiderSettlement;
 use App\Services\OrderService;
 use App\Services\RiderService;
 use App\Support\ApiResponse;
@@ -114,6 +115,20 @@ class RiderJobController extends Controller
         $orders->through(fn (Order $o) => RiderJobView::job($o, $profile));
 
         return ApiResponse::paginated($orders);
+    }
+
+    /** Every hand-in the shops recorded for this rider, newest first — their receipts. */
+    public function settlements(Request $request): JsonResponse
+    {
+        $profile = $this->mine($request);
+        $page = RiderSettlement::withoutTenancy()
+            ->where('rider_profile_id', $profile->id)
+            ->with('tenant:id,business_name', 'settledBy:id,name')
+            ->orderByDesc('settled_at')
+            ->stably()->paginate(min((int) $request->query('per_page', 20), 50))
+            ->through(fn ($s) => $s->summary());
+
+        return ApiResponse::paginated($page);
     }
 
     public function earnings(Request $request, RiderService $riders): JsonResponse

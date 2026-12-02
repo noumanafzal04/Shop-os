@@ -43,4 +43,41 @@ class RiderSettlement extends Model
     {
         return $this->hasMany(Order::class);
     }
+
+    public function settledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'settled_by');
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    /**
+     * WHAT WAS OWED, WHAT CHANGED HANDS — said the same way to the shop and to
+     * the rider. `expected` is the cash less the rider's own fees; negative is
+     * the shop paying the rider (prepaid pool orders). `short_by` > 0 is a
+     * rider who handed in less than was owed — the note says why.
+     */
+    public function summary(): array
+    {
+        $expected = round((float) $this->cash_collected - (float) $this->rider_earned, 2);
+        $paid = round((float) $this->amount_paid, 2);
+
+        return [
+            'id' => $this->id,
+            'settled_at' => $this->settled_at?->toIso8601String(),
+            'orders_count' => $this->orders_count,
+            'cash_collected' => round((float) $this->cash_collected, 2),
+            'rider_fees' => round((float) $this->rider_earned, 2),
+            'expected' => $expected,
+            'amount_paid' => $paid,
+            'short_by' => $expected > 0 && $paid < $expected ? round($expected - $paid, 2) : 0.0,
+            'note' => $this->note,
+            'shop' => $this->relationLoaded('tenant') ? $this->tenant?->business_name : null,
+            'rider' => $this->relationLoaded('rider') ? $this->rider?->name : null,
+            'recorded_by' => $this->relationLoaded('settledBy') ? $this->settledBy?->name : null,
+        ];
+    }
 }

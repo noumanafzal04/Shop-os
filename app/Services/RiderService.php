@@ -1232,6 +1232,18 @@ class RiderService
             // blank amount means what is owed, not everything collected.
             $earned = round((float) $orders->sum(fn (Order $o) => $o->feeToTheRider()), 2);
 
+            // LESS THAN WAS OWED IS SAID OUT LOUD. A typed amount below what
+            // the rider owes closes these orders all the same — so the
+            // difference must carry a reason, or it is money that vanished
+            // with nobody's word against it.
+            $owed = round($cash - $earned, 2);
+            if ($amountPaid !== null && $owed > 0 && round($amountPaid, 2) < $owed && trim((string) $note) === '') {
+                throw DomainException::unprocessable(
+                    'That is '.$this->rupees(round($owed - $amountPaid, 2)).' less than the rider owes — add a note saying why.',
+                    'SETTLE_SHORT_NEEDS_NOTE',
+                );
+            }
+
             $settlement = RiderSettlement::withoutTenancy()->create([
                 'tenant_id' => $shop->id,
                 'rider_profile_id' => $card->rider_profile_id,
@@ -1247,6 +1259,23 @@ class RiderService
 
             Order::withoutTenancy()->whereIn('id', $orders->pluck('id'))
                 ->update(['rider_settlement_id' => $settlement->id]);
+
+            // THE RIDER HEARS IT WAS RECORDED — their receipt, on their phone,
+            // so "I gave it to him" is never one person's word against another's.
+            $riderUser = $card->riderProfile?->user;
+            if ($riderUser !== null) {
+                $paid = round((float) $settlement->amount_paid, 2);
+                $this->notifications->notify(
+                    $riderUser,
+                    'rider.settled',
+                    $paid >= 0 ? 'Cash received' : 'Delivery fees paid',
+                    $paid >= 0
+                        ? "{$shop->business_name} recorded ".$this->rupees($paid)." from you for {$orders->count()} ".($orders->count() === 1 ? 'order' : 'orders').'.'
+                        : "{$shop->business_name} paid you ".$this->rupees(abs($paid)).' in delivery fees.',
+                    ['settlement_id' => $settlement->id],
+                    "rider-settled-{$settlement->id}",
+                );
+            }
 
             // ── THE NOTES COME INTO A DRAWER ───────────────────────────
             //

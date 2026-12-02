@@ -400,4 +400,57 @@ class TheRiderIsHoldingTheCashTest extends TestCase
         $this->assertEquals(100, (float) $settled['rider_earned']);
         $this->assertEquals(0, $this->as($this->rider)->getJson('/api/v1/rider/earnings')->json('data.owed_to_you'));
     }
+
+    public function test_a_hand_in_short_of_what_is_owed_needs_a_reason_and_both_sides_keep_the_receipt(): void
+    {
+        $cardId = $this->card();
+        $this->deliveredForCash($cardId); // the shop's own rider: Rs 2,100 owed
+
+        // The orders list finds the cash in the rider's pocket.
+        $pocket = $this->as($this->owner)->getJson('/api/v1/orders?cash_with_rider=1')->assertOk()->json('data');
+        $this->assertCount(1, $pocket);
+        $this->assertSame([], $this->as($this->owner)->getJson('/api/v1/orders?cash_with_rider=1&payment=transfer')->json('data'));
+
+        $this->as($this->owner)->postJson("/api/v1/riders/{$cardId}/settle", ['amount_paid' => 2000])
+            ->assertStatus(422)->assertJsonPath('meta.error_code', 'SETTLE_SHORT_NEEDS_NOTE');
+
+        $this->as($this->owner)->postJson("/api/v1/riders/{$cardId}/settle", ['amount_paid' => 2000, 'note' => 'Rs 100 change given to the customer'])
+            ->assertCreated();
+
+        $mine = $this->as($this->owner)->getJson("/api/v1/riders/{$cardId}/settlements")->assertOk()->json('data.0');
+        $this->assertEquals(2100, $mine['expected']);
+        $this->assertEquals(2000, $mine['amount_paid']);
+        $this->assertEquals(100, $mine['short_by']);
+        $this->assertSame('Rs 100 change given to the customer', $mine['note']);
+        $this->assertNotNull($mine['recorded_by']);
+
+        // The rider's receipt, on their phone.
+        $theirs = $this->as($this->rider)->getJson('/api/v1/rider/settlements')->assertOk()->json('data.0');
+        $this->assertSame($this->shop->business_name, $theirs['shop']);
+        $this->assertEquals(2000, $theirs['amount_paid']);
+        $this->assertDatabaseHas('app_notifications', ['user_id' => $this->rider->id, 'type' => 'rider.settled']);
+
+        // And nothing is in the pocket any more.
+        $this->assertSame([], $this->as($this->owner)->getJson('/api/v1/orders?cash_with_rider=1')->json('data'));
+    }
+
+    public function test_the_orders_list_reads_yesterday_and_the_week_by_the_shops_day(): void
+    {
+        $order = $this->as($this->customer)->postJson('/api/v1/customer/orders', [
+            'shop_slug' => $this->shop->slug, 'fulfillment_type' => 'delivery', 'delivery_address' => 'House 1',
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+        ])->assertCreated()->json('data.id');
+
+        $ids = fn (string $when) => array_column($this->as($this->owner)->getJson("/api/v1/orders?when={$when}")->json('data'), 'id');
+        $this->assertContains($order, $ids('today'));
+        $this->assertNotContains($order, $ids('yesterday'));
+
+        $this->travel(1)->days();
+        $this->assertContains($order, $ids('yesterday'));
+        $this->assertNotContains($order, $ids('today'));
+        $this->assertContains($order, $ids('week'));
+
+        $this->travel(8)->days();
+        $this->assertNotContains($order, $ids('week'));
+    }
 }

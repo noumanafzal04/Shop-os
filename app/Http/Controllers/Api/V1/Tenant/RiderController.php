@@ -10,6 +10,7 @@ use App\Http\Requests\Rider\UpdateRiderRequest;
 use App\Models\Order;
 use App\Models\Rider;
 use App\Models\RiderProfile;
+use App\Models\RiderSettlement;
 use App\Services\RiderService;
 use App\Support\ApiResponse;
 use App\Support\TenantContext;
@@ -124,6 +125,20 @@ class RiderController extends Controller
         );
 
         return ApiResponse::created($settlement, 'Cash settled');
+    }
+
+    /** Every time this rider handed cash in (or was paid fees), newest first. */
+    public function settlements(Request $request, string $id): JsonResponse
+    {
+        $rider = Rider::query()->findOrFail($id);
+        $page = RiderSettlement::query()
+            ->where('rider_id', $rider->id)
+            ->with('settledBy:id,name', 'rider:id,name')
+            ->orderByDesc('settled_at')
+            ->stably()->paginate(min((int) $request->query('per_page', 20), 50))
+            ->through(fn (RiderSettlement $s) => $s->summary());
+
+        return ApiResponse::paginated($page);
     }
 
     /** What a rider is holding, order by order, before the shop settles it. */

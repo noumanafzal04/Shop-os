@@ -1047,6 +1047,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
                 Route::post('/riders/invite', [RiderController::class, 'invite']);
                 Route::get('/riders/{id}/statement', [RiderController::class, 'statement']);
                 Route::post('/riders/{id}/settle', [RiderController::class, 'settle']);
+                Route::get('/riders/{id}/settlements', [RiderController::class, 'settlements']);
                 Route::patch('/riders/{id}', [RiderController::class, 'update']);
                 Route::delete('/riders/{id}', [RiderController::class, 'destroy']);
             });
@@ -1539,6 +1540,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function (): void {
             Route::get('/board', [RiderJobController::class, 'board']);
             Route::get('/history', [RiderJobController::class, 'history']);
             Route::get('/earnings', [RiderJobController::class, 'earnings']);
+            Route::get('/settlements', [RiderJobController::class, 'settlements']);
             Route::post('/jobs/{id}/accept', [RiderJobController::class, 'accept']);
             Route::post('/jobs/{id}/decline', [RiderJobController::class, 'decline']);
             Route::post('/jobs/{id}/pick-up', [RiderJobController::class, 'pickUp']);

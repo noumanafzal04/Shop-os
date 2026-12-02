@@ -14,6 +14,7 @@ use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -92,6 +93,18 @@ class OrderController extends Controller
             // shop's, cut where every other figure of this shop cuts it.
             ->when($request->query('when') === 'today', fn ($q) => $q->where('placed_at', '>=', ShopDay::startOf(ShopDay::today())))
             ->when($request->query('when') === 'past', fn ($q) => $q->where('placed_at', '<', ShopDay::startOf(ShopDay::today())))
+            // Yesterday and the last seven days, by the SHOP's day (it turns
+            // at the shop's hour, not at midnight UTC).
+            ->when($request->query('when') === 'yesterday', fn ($q) => $q
+                ->where('placed_at', '>=', ShopDay::startOf(Carbon::parse(ShopDay::today())->subDay()->toDateString()))
+                ->where('placed_at', '<', ShopDay::startOf(ShopDay::today())))
+            ->when($request->query('when') === 'week', fn ($q) => $q->where('placed_at', '>=', ShopDay::startOf(Carbon::parse(ShopDay::today())->subDays(6)->toDateString())))
+            // How it is paid: cash, a transfer, or already paid.
+            ->when(in_array($request->query('payment'), ['cod', 'transfer', 'paid'], true), fn ($q) => $q->where('payment_method', $request->query('payment')))
+            // Delivered for cash and not yet handed in — money in a rider's pocket.
+            ->when($request->boolean('cash_with_rider'), fn ($q) => $q
+                ->where('payment_method', 'cod')->whereNotNull('delivered_at')
+                ->whereNotNull('rider_id')->whereNull('rider_settlement_id'))
             // The other half of `open_only`: what is finished, either way.
             ->when($request->boolean('closed_only'), fn ($q) => $q->whereIn('status', ['completed', 'cancelled']));
 
