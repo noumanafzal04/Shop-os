@@ -13,6 +13,8 @@ jest.mock("react-native-gesture-handler", () => {
   return {
     Gesture: { Pan: () => chain },
     GestureDetector: ({ children }: { children: React.ReactNode }) => children,
+    // The drawer's Modal carries its own gesture root (aModalHasItsOwnGestureRoot).
+    GestureHandlerRootView: ({ children }: { children: React.ReactNode }) => children,
   };
 });
 

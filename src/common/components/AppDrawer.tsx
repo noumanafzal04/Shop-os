@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Touchable } from "@cartze/core/ui/Touchable";
 import { ChevronRightIcon, type Icon } from "@cartze/core/ui/icons";
@@ -248,6 +248,14 @@ export function AppDrawer({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      {/*
+        A MODAL IS ITS OWN WINDOW. On Android a <Modal> is drawn in a separate
+        native root that the app's GestureHandlerRootView does not reach, so
+        every gesture inside it was silently dead — the sheet/menu could not be
+        swiped shut ("swipe sae work ni kr aha"). The library needs a root of
+        its own inside each Modal.
+      */}
+      <GestureHandlerRootView style={s.window}>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close the menu" />
 
       <GestureDetector gesture={shut}>
@@ -339,12 +347,14 @@ export function AppDrawer({
         ) : null}
       </Animated.View>
       </GestureDetector>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
 const styles = (c: ThemeColors) =>
   StyleSheet.create({
+    window: { flex: 1 },
     scrim: {
       position: "absolute",
       left: 0,
