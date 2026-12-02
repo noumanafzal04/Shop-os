@@ -46,6 +46,21 @@ it("a list card is the shop's picture and name — no strip of menu photos", asy
   await ReactTestRenderer.act(() => full.unmount());
 });
 
+it("a shop with no cover photo shows no dish in its place", async () => {
+  const noCover = { ...(shop as object), cover_url: null } as unknown as PublicShop;
+  let tree!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(
+      <ThemeProvider>
+        <ShopWithItems shop={noCover} pictureOnly onOpen={jest.fn()} onItem={jest.fn()} />
+      </ThemeProvider>,
+    );
+  });
+  const uris = tree.root.findAll((n) => typeof n.props.uri === "string").map((n) => n.props.uri as string);
+  expect(uris.some((u) => /example\.test\/\d\.jpg/.test(u))).toBe(false);
+  await ReactTestRenderer.act(() => tree.unmount());
+});
+
 it("the home list and the shops list both use the tidy card", () => {
   const read = (rel: string) => codeOnly(fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8"));
   expect(read("src/modules/marketplace/screens/CustomerHomeScreen.tsx")).toMatch(/<ShopWithItems shop=\{s\} pictureOnly/);

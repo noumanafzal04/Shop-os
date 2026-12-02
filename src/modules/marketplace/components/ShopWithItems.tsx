@@ -104,7 +104,10 @@ export function ShopWithItems({ shop, onOpen, onItem, pictureOnly = false }: Pro
    * scrolls. Below that it never did — it just left a hole.
    */
   const scrolls = items.length >= 3;
-  const picture = cardPicture(shop);
+  // The list card shows the SHOP's own photograph or none — a product photo
+  // standing in for the shop put an olive-oil bottle where a grocer's front
+  // should be. Without a cover it is the logo and the name, clean.
+  const picture = pictureOnly ? (shop.cover_url ?? null) : cardPicture(shop);
 
   return (
     <View style={styles.card}>
