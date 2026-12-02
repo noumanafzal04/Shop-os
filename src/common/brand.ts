@@ -55,7 +55,7 @@ export const BRAND = {
    * app deliberately does not have. The customer app pays for that with a test
    * comparing the two; this one will need the same guard the day it ships.
    */
-  version: "1.2.2",
+  version: "1.2.3",
 } as const;
 
 /**

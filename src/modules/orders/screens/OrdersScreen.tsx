@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Touchable } from "@cartze/core/ui/Touchable";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { ChipBar } from "@cartze/core/ui/ChipBar";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeScreen } from "@cartze/core/ui/SafeScreen";
@@ -9,7 +9,7 @@ import { LoadFailed } from "@cartze/core/ui/LoadFailed";
 import { Skeleton } from "@cartze/core/ui/Skeleton";
 import { usePullToRefresh } from "@cartze/core/hooks/usePullToRefresh";
 import { ReceiptIcon } from "@cartze/core/ui/icons";
-import { spacing, typography, useColors } from "@cartze/core/theme";
+import { spacing, useColors } from "@cartze/core/theme";
 import { ScreenHeader } from "../../../common/components/ScreenHeader";
 import { StageBar } from "../components/StageBar";
 import { OrderCard } from "../components/OrderCard";
@@ -68,16 +68,12 @@ export function OrdersScreen() {
       <StageBar active={stage} counts={data?.meta.status_counts} onPick={setStage} />
 
       {/* WHEN and HOW IT IS PAID — "today filters yesterday", and the cash
-          still in a rider's pocket, one tap away. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-        {WHEN.map(([k, label]) => (
-          <Chip key={k} label={label} on={when === k} onPress={() => setWhen(k)} />
-        ))}
-        <View style={s.divider} />
-        {PAY.map(([k, label]) => (
-          <Chip key={k} label={label} on={pay === k} onPress={() => setPay(k)} />
-        ))}
-      </ScrollView>
+          still in a rider's pocket, one tap away. The core ChipBar, as the
+          stage bar above: its own ScrollView is `flexGrow: 0`, so the rows
+          take only their height. A bare horizontal ScrollView here took the
+          list's room and cut the filters ("filter cutt rahy partner app"). */}
+      <ChipBar items={WHEN.map(([key, label]) => ({ key, label }))} active={when} onPick={setWhen} style={s.tight} />
+      <ChipBar items={PAY.map(([key, label]) => ({ key, label }))} active={pay} onPick={setPay} style={s.tight} />
 
       {isLoading && orders.length === 0 ? (
         <View style={s.list}>
@@ -148,31 +144,10 @@ export function queryFor(stage: OrderStatus | "all", when: When, pay: Pay): Orde
   };
 }
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  const c = useColors();
-  return (
-    <Touchable
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={{
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.xs + 2,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: on ? c.primaryPressed : c.border,
-        backgroundColor: on ? c.primarySoft : c.surface,
-      }}
-    >
-      <Text style={{ ...typography.small, color: on ? c.primaryPressed : c.textSecondary, fontWeight: on ? "700" : "500" }}>{label}</Text>
-    </Touchable>
-  );
-}
-
 const styles = () =>
   StyleSheet.create({
-    chips: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm, gap: spacing.sm, alignItems: "center" },
-    divider: { width: 1, height: 20, backgroundColor: "#00000022" },
+    // The two filter rows sit close under the stage bar, not a full bar apart.
+    tight: { marginTop: -spacing.sm },
     list: { padding: spacing.md, paddingTop: spacing.xs, gap: spacing.sm + 2 },
     listEmpty: { flexGrow: 1, justifyContent: "center" },
   });

@@ -30,6 +30,7 @@ import { holdingFirst } from "../src/modules/riders/screens/RidersScreen";
 import { RiderSettleScreen } from "../src/modules/riders/screens/RiderSettleScreen";
 import { cashWithRider, toneOf } from "../src/modules/orders/components/OrderCard";
 import { queryFor } from "../src/modules/orders/screens/OrdersScreen";
+import { PROJECT_ROOT, codeOnly, fs, path } from "./support/node";
 
 const order = { id: "o1", order_number: "ORD-000020", total: "2100.00", delivery_fee: "100.00", payment_method: "cod", rider_self_claimed: false, delivered_at: "2026-12-02T10:00:00Z" };
 
@@ -95,4 +96,12 @@ test("the list is coloured by stage and filtered by day and payment", () => {
   expect(cashWithRider(base)).toBe(true);
   expect(cashWithRider({ ...(base as object), rider_settlement_id: "s" } as never)).toBe(false);
   expect(cashWithRider({ ...(base as object), payment_method: "transfer" } as never)).toBe(false);
+});
+
+test("the day and payment filters are ChipBars, so they take only their height", () => {
+  // "filter cutt rahy hoty partner app main": a bare horizontal ScrollView
+  // took the list's room. ChipBar's own ScrollView is flexGrow 0.
+  const screen = codeOnly(fs.readFileSync(path.join(PROJECT_ROOT, "src/modules/orders/screens/OrdersScreen.tsx"), "utf8"));
+  expect(screen.match(/<ChipBar /g)?.length).toBe(2);
+  expect(screen).not.toMatch(/<ScrollView/);
 });
