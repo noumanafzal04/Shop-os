@@ -13,7 +13,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { glyphsFor } from "../common/ui/FocusedStatusBar";
 import { useNavigation } from "@react-navigation/native";
@@ -439,7 +439,14 @@ export function SideMenu({ visible, onClose, onOpen }: Props) {
         as the menu is up; unmounting pops it back to the screen's own.
       */}
       <StatusBar barStyle={glyphsFor(c.primary)} />
-      <View style={styles.root}>
+      {/*
+        A MODAL IS ITS OWN WINDOW. On Android a <Modal> is drawn in a separate
+        native root that the app's GestureHandlerRootView does not reach, so
+        every gesture inside it was silently dead — the sheet/menu could not be
+        swiped shut ("swipe sae work ni kr aha"). The library needs a root of
+        its own inside each Modal.
+      */}
+      <GestureHandlerRootView style={styles.root}>
         <Animated.View style={[styles.backdrop, { opacity: dim }]}>
           <Pressable
             style={styles.fill}
@@ -660,7 +667,7 @@ export function SideMenu({ visible, onClose, onOpen }: Props) {
             )}
           </View>
         </Animated.View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

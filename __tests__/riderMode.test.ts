@@ -235,7 +235,10 @@ describe("the splash waits until it knows which hat", () => {
     .replace(/\/\/[^\n]*/g, "");
 
   it("holds the splash for the mode, not only for the session", () => {
-    expect(nav).toMatch(/if \(status === "booting" \|\| !modeKnown\) return <Splash \/>;/);
+    // The app is drawn only once the session AND the mode are known; until
+    // then only the splash is on screen.
+    expect(nav).toMatch(/const ready = status !== "booting" && modeKnown;/);
+    expect(nav).toMatch(/const app = !ready \? null :/);
   });
 
   it("lifts it once the preference has answered, however it answered", () => {

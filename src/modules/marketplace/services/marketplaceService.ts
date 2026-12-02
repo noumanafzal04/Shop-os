@@ -271,7 +271,8 @@ export interface ShopQuery {
    * offering a control that silently does nothing.
    */
   radius?: number;
-  sort?: "rating";
+  /** Top rated, or lowest delivery fee first — distance breaks the tie either way. */
+  sort?: "rating" | "fee";
   page?: number;
   per_page?: number;
   /**

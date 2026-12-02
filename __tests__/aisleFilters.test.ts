@@ -259,4 +259,14 @@ describe("distance reaches the server", () => {
     const sheet = read("src/modules/marketplace/components/ShopFilterSheet.tsx");
     expect(sheet).toMatch(/Distance needs your location/);
   });
+
+  it("sorts by the cheapest delivery too, and each sort is its own choice", () => {
+    // "filters improve hony waly hain": the delivery apps' sheet offers the
+    // lowest delivery fee. The server puts the chosen sort FIRST and distance
+    // second (FiltersTellTheTruthTest), so the choice is never ignored.
+    const sheet = read("src/modules/marketplace/components/ShopFilterSheet.tsx");
+    expect(sheet).toMatch(/label="Lowest delivery fee" on=\{draft\.sort === "fee"\}/);
+    // "Nearest first" is on only when no sort is chosen — not "anything but rating".
+    expect(sheet).toMatch(/label="Nearest first" on=\{draft\.sort === undefined\}/);
+  });
 });

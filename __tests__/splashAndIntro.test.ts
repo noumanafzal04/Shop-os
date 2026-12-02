@@ -127,7 +127,11 @@ describe("the splash wears the mode's colour", () => {
      * cannot notice the art changing — so it names the shared ASSET instead,
      * which is the thing both the icon and this screen are cut from.
      */
-    expect(splash).toMatch(/assets\/brand\/mark\.png/);
+    // The T now assembles from its three pieces — the same artwork the
+    // launcher icon and the partner app's opening are cut from (core's
+    // BrandMark), so it is still the one mark, drawn so it can move.
+    expect(splash).toMatch(/MarkPieceSvg/);
+    expect(splash).toMatch(/@cartze\/core\/ui\/BrandMark/);
     expect(splash).not.toMatch(/<CartIcon/);
   });
 });
@@ -163,5 +167,17 @@ describe("the introduction", () => {
 
     expect(slide).toContain("paddingTop");
     expect(slide).not.toContain("justifyContent");
+  });
+});
+
+describe("the opening is not snatched away", () => {
+  const nav = codeOnly(fs.readFileSync(path.join(PROJECT_ROOT, "src/navigation/RootNavigator.tsx"), "utf8"));
+
+  it("holds the splash until its opening has played, then fades it off the app", () => {
+    // "bht jldi home screen ajati hai": a saved session boots in a blink, and
+    // the splash went with it.
+    expect(splash).toMatch(/export const INTRO_MS = \d{4};/);
+    expect(nav).toMatch(/<Splash onIntroDone=\{markIntroDone\} \/>/);
+    expect(nav).toMatch(/if \(!ready \|\| !introDone \|\| splashGone\) return;/);
   });
 });

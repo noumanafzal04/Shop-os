@@ -1,6 +1,18 @@
 import React from "react";
-import { AccessibilityInfo, Animated, Easing, Image, StatusBar, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, StatusBar, StyleSheet, Text, View } from "react-native";
+import { MARK_H, MARK_W, MarkPieceSvg, type MarkPiece } from "@cartze/core/ui/BrandMark";
 import { BRAND } from "../brand";
+
+/**
+ * How long the opening plays before the app may take over — the T assembling,
+ * the beat, the name. The navigator waits for this AND for the session, so a
+ * returning shopper (whose session is ready in a few hundred milliseconds) no
+ * longer has the splash snatched away mid-flash ("bht jldi home screen ajati
+ * hai"). Reduce-motion users skip it.
+ */
+export const INTRO_MS = 1700;
+
+const MARK = 64;
 
 import { useTheme } from "../../theme";
 
@@ -45,7 +57,7 @@ import { useTheme } from "../../theme";
  * different motions, and only the second one repeats: a logo that keeps
  * re-animating reads as a stuck loop rather than as progress.
  */
-export function Splash() {
+export function Splash({ onIntroDone }: { onIntroDone?: () => void } = {}) {
   const { typography, spacing, colors: c } = useTheme();
 
   /**
@@ -59,6 +71,15 @@ export function Splash() {
 
   const enter = React.useRef(new Animated.Value(0)).current;
   const pulse = React.useRef(new Animated.Value(0)).current;
+  // The T, in its three pieces, flying in — the partner app's opening, in
+  // the shopping side's colour.
+  const bar = React.useRef(new Animated.Value(0)).current;
+  const stem = React.useRef(new Animated.Value(0)).current;
+  const foot = React.useRef(new Animated.Value(0)).current;
+  const beat = React.useRef(new Animated.Value(0)).current;
+  const ring = React.useRef(new Animated.Value(0)).current;
+  const doneRef = React.useRef(onIntroDone);
+  doneRef.current = onIntroDone;
   const [still, setStill] = React.useState(false);
 
   React.useEffect(() => {
@@ -76,8 +97,27 @@ export function Splash() {
   React.useEffect(() => {
     if (still) {
       enter.setValue(1);
+      [bar, stem, foot, beat, ring].forEach((v) => v.setValue(1));
+      doneRef.current?.();
       return;
     }
+
+    const snap = { toValue: 1, useNativeDriver: true } as const;
+    const assemble = Animated.sequence([
+      Animated.stagger(140, [
+        Animated.spring(bar, { ...snap, friction: 7, tension: 60 }),
+        Animated.spring(stem, { ...snap, friction: 7, tension: 55 }),
+        Animated.spring(foot, { ...snap, friction: 7, tension: 60 }),
+      ]),
+      Animated.parallel([
+        Animated.timing(beat, { ...snap, duration: 260, easing: Easing.out(Easing.quad) }),
+        Animated.timing(ring, { ...snap, duration: 700, easing: Easing.out(Easing.cubic) }),
+      ]),
+    ]);
+    assemble.start();
+    // The app may take over once the opening has played — not on the spring's
+    // own callback, which a backgrounded app can delay indefinitely.
+    const done = setTimeout(() => doneRef.current?.(), INTRO_MS);
 
     const settle = Animated.timing(enter, {
       toValue: 1,
@@ -101,8 +141,22 @@ export function Splash() {
     return () => {
       settle.stop();
       breathe.stop();
+      assemble.stop();
+      clearTimeout(done);
     };
-  }, [enter, pulse, still]);
+  }, [enter, pulse, still, bar, stem, foot, beat, ring]);
+
+  const piece = (p: MarkPiece, v: Animated.Value) => {
+    const from = { bar: { x: -150, y: 0, r: "0deg" }, stem: { x: 30, y: -170, r: "-14deg" }, foot: { x: 0, y: 160, r: "0deg" } }[p];
+    return {
+      opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+      transform: [
+        { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [from.x, 0] }) },
+        { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [from.y, 0] }) },
+        { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [from.r, "0deg"] }) },
+      ],
+    };
+  };
 
   /**
    * Each dot peaks a third of a cycle after the one before it, so the row
@@ -191,12 +245,30 @@ export function Splash() {
           the layout does not move with the artwork.
         */}
         <View style={styles.markRing}>
-          <Image
-            source={require("../../assets/brand/mark.png")}
-            style={styles.mark}
-            resizeMode="contain"
-            accessible={false}
+          {/* The ring's pulse as the last piece lands. */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.burst,
+              {
+                opacity: ring.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.5, 0] }),
+                transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.7] }) }],
+              },
+            ]}
           />
+          {/* THE SAME MARK AS THE LAUNCHER ICON — the True Serve T, drawn
+              from its three pieces (shared with the partner app) so it can
+              assemble; the bar in the ground's own light ink. */}
+          <Animated.View
+            accessible={false}
+            style={[styles.mark, { transform: [{ scale: beat.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.1, 1] }) }] }]}
+          >
+            {(["bar", "stem", "foot"] as const).map((p) => (
+              <Animated.View key={p} style={[StyleSheet.absoluteFill, piece(p, { bar, stem, foot }[p])]}>
+                <MarkPieceSvg piece={p} size={MARK} barColor={ON_GROUND} />
+              </Animated.View>
+            ))}
+          </Animated.View>
         </View>
         <Text style={[typography.display, styles.word, { color: ON_GROUND }]}>
           {BRAND.name}
@@ -263,7 +335,15 @@ const styles = StyleSheet.create({
   // 54 x 39 keeps the artwork's own 778:557 ratio. Stated rather than left
   // to `undefined`, which would let a re-exported asset at a different size
   // change the splash's layout.
-  mark: { width: 54, height: 39 },
+  mark: { width: MARK, height: (MARK * MARK_H) / MARK_W },
+  burst: {
+    position: "absolute",
+    width: 86,
+    height: 86,
+    borderRadius: 42,
+    borderWidth: 3,
+    borderColor: "rgba(255,255,255,0.7)",
+  },
   word: { fontSize: 38, letterSpacing: -0.8, textAlign: "center" },
   tag: { textAlign: "center", marginTop: 6, letterSpacing: 0.2 },
   dots: { flexDirection: "row", gap: 8 },

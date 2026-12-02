@@ -100,8 +100,9 @@ export function ShopFilterSheet({ visible, onClose, value, onApply }: Props) {
         {/* ── Sort by ──────────────────────────────────────────── */}
         <Text style={styles.section}>Sort by</Text>
         <View style={styles.card}>
-          <Radio label="Nearest first" on={draft.sort !== "rating"} onPress={() => set({ sort: undefined })} />
-          <Radio label="Top rated" on={draft.sort === "rating"} onPress={() => set({ sort: "rating" })} last />
+          <Radio label="Nearest first" on={draft.sort === undefined} onPress={() => set({ sort: undefined })} />
+          <Radio label="Top rated" on={draft.sort === "rating"} onPress={() => set({ sort: "rating" })} />
+          <Radio label="Lowest delivery fee" on={draft.sort === "fee"} onPress={() => set({ sort: "fee" })} last />
         </View>
 
         {/* ── Yes/no filters — the bar's pills, again ──────────── */}

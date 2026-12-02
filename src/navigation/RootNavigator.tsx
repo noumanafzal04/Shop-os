@@ -1,4 +1,5 @@
 import React from "react";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 import {
   DarkTheme,
   DefaultTheme,
@@ -375,9 +376,29 @@ export function RootNavigator() {
   // Not a spinner on a white page: the launcher's own frame is brand red now
   // (`android/app/src/main/res/values/styles.xml`), so this continues that
   // colour and nothing flashes between tapping the icon and the first screen.
-  if (status === "booting" || !modeKnown) return <Splash />;
+  /*
+   * THE SPLASH PLAYS ITS OPENING, THEN FADES OFF THE APP.
+   *
+   * It was `if (booting) return <Splash />` and nothing else: with a saved
+   * session the boot takes a few hundred milliseconds, so the splash was a
+   * flash and home arrived abruptly ("bht jldi home screen ajati hai"). Now
+   * the app is drawn underneath once it is ready, and the splash stays over it
+   * until its opening has played (Splash's INTRO_MS) — then fades. The
+   * navigator is still never drawn before the session AND the mode are known:
+   * a rider must not see the shop flash.
+   */
+  const ready = status !== "booting" && modeKnown;
+  const [introDone, setIntroDone] = React.useState(false);
+  const [splashGone, setSplashGone] = React.useState(false);
+  const splashFade = React.useRef(new Animated.Value(1)).current;
+  const markIntroDone = React.useCallback(() => setIntroDone(true), []);
+  React.useEffect(() => {
+    if (!ready || !introDone || splashGone) return;
+    Animated.timing(splashFade, { toValue: 0, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: true })
+      .start(() => setSplashGone(true));
+  }, [ready, introDone, splashGone, splashFade]);
 
-  return (
+  const app = !ready ? null : (
     <NavigationContainer theme={navTheme} ref={navigationRef} onReady={flushPendingDeepLink}>
       <RootStack.Navigator screenOptions={{ headerShown: false }}>
         {/*
@@ -407,7 +428,23 @@ export function RootNavigator() {
       </RootStack.Navigator>
     </NavigationContainer>
   );
+
+  return (
+    <View style={splashStyles.fill}>
+      {app}
+      {!splashGone && (
+        <Animated.View
+          pointerEvents={ready && introDone ? "none" : "auto"}
+          style={[StyleSheet.absoluteFill, { opacity: splashFade }]}
+        >
+          <Splash onIntroDone={markIntroDone} />
+        </Animated.View>
+      )}
+    </View>
+  );
 }
+
+const splashStyles = StyleSheet.create({ fill: { flex: 1 } });
 
 
 
