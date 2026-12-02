@@ -260,6 +260,16 @@ describe("distance reaches the server", () => {
     expect(sheet).toMatch(/Distance needs your location/);
   });
 
+  it("an applied filter's chip stays a chip — its row takes only its own height", () => {
+    // On the phone the "On sale ×" chip stretched into a tall block: the row
+    // is a horizontal ScrollView, which in a column takes every point the
+    // list leaves unless told flexGrow 0.
+    const browse = read("src/modules/marketplace/screens/BrowseScreen.tsx");
+    expect(browse).toMatch(/style=\{styles\.chipBar\}/);
+    expect(browse).toMatch(/chipBar: \{ flexGrow: 0 \}/);
+    expect(browse).toMatch(/height: 32,\s*borderRadius: 15,/);
+  });
+
   it("sorts by the cheapest delivery too, and each sort is its own choice", () => {
     // "filters improve hony waly hain": the delivery apps' sheet offers the
     // lowest delivery fee. The server puts the chosen sort FIRST and distance

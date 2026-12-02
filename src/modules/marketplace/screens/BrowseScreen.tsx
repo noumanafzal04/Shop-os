@@ -303,6 +303,10 @@ export function BrowseScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          // flexGrow 0: a horizontal ScrollView in a column otherwise takes
+          // every point the list leaves, and each chip stretched into a tall
+          // block ("filters apply krty to button bht bary hojaty").
+          style={styles.chipBar}
           contentContainerStyle={styles.chipRow}
         >
           {chips.map((chip) => (
@@ -501,15 +505,18 @@ const makeStyles = (c: ThemeColors) =>
       paddingBottom: spacing.sm,
     },
 
-    chipRow: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+    chipBar: { flexGrow: 0 },
+    chipRow: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm, alignItems: "center" },
     chip: {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
       backgroundColor: c.primary,
-      borderRadius: 17,
+      // A set height: a chip is a chip whatever the row around it does.
+      // Radius 15, under half of 32 (exactly half renders square under Fabric).
+      height: 32,
+      borderRadius: 15,
       paddingHorizontal: 12,
-      paddingVertical: 7,
     },
     chipText: { ...typography.tiny, color: c.onPrimary, fontWeight: "700" },
 
