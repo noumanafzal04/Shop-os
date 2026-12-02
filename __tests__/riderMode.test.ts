@@ -170,7 +170,7 @@ describe("the switch can be found", () => {
     expect(footer).not.toMatch(/\{canRide && \(\s*<Touchable[\s\S]*?styles\.switcher/);
   });
 
-  it("wears the colour of the half you are in", () => {
+  it("wears the colour of the half it opens", () => {
     // This button always goes to the OTHER side, so it looks like that side:
     // green while you are working and about to shop, the brand's orange while
     // you are shopping and about to work. A control that leads somewhere
@@ -183,7 +183,9 @@ describe("the switch can be found", () => {
     // wrong reading of an INVITATION that leads to the application form.
     // Changed at the user's request: the switch wears the colour of the half
     // you are IN (teal shopping, the rider colour on shift), not the other.
-    expect(code).toMatch(/style=\{\[styles\.switcher, \{ backgroundColor: c\.primary \}\]\}/);
+    // Changed back at the user's request (2026-12-02): the colour of where it
+    // GOES — the rider's colour while shopping, the shopping side's on shift.
+    expect(code).toMatch(/styles\.switcher, \{ backgroundColor: switchGround \}/);
     expect(code).not.toMatch(/switcherOff/);
   });
 

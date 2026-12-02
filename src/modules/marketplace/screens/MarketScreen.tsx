@@ -392,6 +392,7 @@ export function MarketScreen() {
         renderItem={({ item, index }) => (
           <Appear index={index}>
             <ShopWithItems
+              pictureOnly
               shop={item}
               onOpen={() => navigation.navigate("MarketShop", { slug: item.slug })}
               onItem={(productId) =>

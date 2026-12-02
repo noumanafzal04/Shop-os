@@ -393,12 +393,15 @@ export function CustomerHomeScreen() {
               the edge and the long tail ran to the glass. Asked about
               directly: "cards edge ks sath q lga diye?"
             */}
+            {/*
+              THE SHOP'S PICTURE, AND NOTHING ELSE — foodpanda's list ("jaise
+              kfc ki"). Each card carried the shop's banner AND a strip of its
+              menu photos, so a page of shops was a wall of food pictures
+              ("aik card main shop image or baki menu images bht arhi"). The
+              menu is the shop page's job, one tap away.
+            */}
             <Appear index={i} style={styles.tailCard}>
-              <ShopWithItems
-                shop={s}
-                onOpen={() => openShop(s)}
-                onItem={(productId) => navigation.navigate("MarketShop", { slug: s.slug, productId })}
-              />
+              <ShopWithItems shop={s} pictureOnly onOpen={() => openShop(s)} onItem={(productId) => navigation.navigate("MarketShop", { slug: s.slug, productId })} />
             </Appear>
 
             {/*

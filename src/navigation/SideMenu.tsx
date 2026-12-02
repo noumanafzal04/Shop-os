@@ -38,7 +38,7 @@ import {
 import { confirm } from "../common/ui/confirm";
 import { BRAND } from "../common/brand";
 import { Touchable } from "../common/ui/Touchable";
-import { spacing, type ThemeColors, typography, useColors } from "../theme";
+import { carmineThemes, meadowThemes, spacing, type ThemeColors, typography, useColors, useTheme } from "../theme";
 import { useAuthStore } from "../stores/authStore";
 import { useLogout } from "../modules/auth/hooks/useAuth";
 import { useRiderProfile } from "../modules/rider/hooks/useRider";
@@ -208,6 +208,7 @@ function riderLink(profile: RiderProfile | null | undefined): { label: string; v
 
 export function SideMenu({ visible, onClose, onOpen }: Props) {
   const c = useColors();
+  const { isDark } = useTheme();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -428,6 +429,8 @@ export function SideMenu({ visible, onClose, onOpen }: Props) {
   };
 
   const r = riderLink(rider.data);
+  // Where the switch goes, in that half's own colour.
+  const switchGround = (onShift ? meadowThemes : carmineThemes)[isDark ? "dark" : "light"].primary;
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
@@ -604,9 +607,12 @@ export function SideMenu({ visible, onClose, onOpen }: Props) {
                   wrong reading of what it is. This is not a disabled switch,
                   it is an invitation, and it leads somewhere useful.
                 */
-                // THE COLOUR OF THE HALF YOU ARE IN (asked for directly): teal on
-                // the customer side, the rider colour on the rider side.
-                style={[styles.switcher, { backgroundColor: c.primary }]}
+                // THE COLOUR OF WHERE IT GOES (asked for again, 2026-12-02:
+                // "switch to rider button rider side wala color, or switch
+                // customer primary"): the rider's colour while shopping, the
+                // shopping side's colour while riding — the theme of the half
+                // the button opens, in the phone's own light or dark.
+                style={[styles.switcher, { backgroundColor: switchGround }]}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !canRide }}
                 accessibilityLabel={
@@ -780,7 +786,8 @@ const makeStyles = (c: ThemeColors) =>
     },
 
     scroll: { flex: 1 },
-    list: { padding: spacing.sm, paddingBottom: spacing.lg },
+    // A little more air around the lists — "siderbar thori or neat krdo".
+    list: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.lg },
 
     /**
      * TINTED, not white.
@@ -838,9 +845,16 @@ const makeStyles = (c: ThemeColors) =>
     switcher: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 11,
-      borderRadius: 16,
-      padding: 11,
+      gap: 12,
+      borderRadius: 18,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      // Lifted off the footer, so it reads as the one control that changes the app.
+      shadowColor: "#000",
+      shadowOpacity: 0.16,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 3,
     },
 
     switcherIcon: {
@@ -881,14 +895,21 @@ const makeStyles = (c: ThemeColors) =>
       marginBottom: 7,
     },
 
-    card: { backgroundColor: c.surface, borderRadius: 18, overflow: "hidden" },
+    card: {
+      backgroundColor: c.surface,
+      borderRadius: 18,
+      overflow: "hidden",
+      // A hairline edge, so the white cards sit ON the grey rather than in it.
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+    },
 
     row: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      paddingHorizontal: 12,
-      height: 56,
+      paddingHorizontal: 14,
+      height: 54,
     },
     // Inset to start under the LABEL, not under the icon — a full-width rule
     // reads as a separator between sections, which is what the card already is.

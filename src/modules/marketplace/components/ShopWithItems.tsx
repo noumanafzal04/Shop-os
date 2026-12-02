@@ -77,9 +77,17 @@ interface Props {
   onItem: (productId: string) => void;
   /** Position in the list, for the entrance stagger. */
   index?: number;
+  /**
+   * THE SHOP'S PICTURE AND ITS NAME, NOTHING MORE — the list cards
+   * (foodpanda's restaurant list, "jaise kfc ki"). The strip of menu photos
+   * under every shop made a page of shops a wall of food pictures ("aik card
+   * main shop image or baki menu images bht arhi"); the menu is the shop
+   * page's job, one tap away. Off, the card is as before.
+   */
+  pictureOnly?: boolean;
 }
 
-export function ShopWithItems({ shop, onOpen, onItem }: Props) {
+export function ShopWithItems({ shop, onOpen, onItem, pictureOnly = false }: Props) {
   const c = useColors();
   const styles = React.useMemo(() => makeStyles(c), [c]);
   const coverFor = useShopCover();
@@ -87,8 +95,9 @@ export function ShopWithItems({ shop, onOpen, onItem }: Props) {
   const closed = shop.is_open_now === false;
   const cover = coverFor(shop.slug);
   // The dish on the big picture is not repeated as the strip's first tile.
-  const heroDish = pictureDish(shop);
-  const items = (shop.preview_products ?? []).filter((p) => p.id !== heroDish?.id);
+  // With `pictureOnly` the big picture is the SHOP's and opens the shop.
+  const heroDish = pictureOnly ? null : pictureDish(shop);
+  const items = pictureOnly ? [] : (shop.preview_products ?? []).filter((p) => p.id !== heroDish?.id);
   /**
    * Three is the number the strip needs to make sense: 3 × 132 plus the gaps
    * and the See-all tile is already wider than any phone, so it genuinely
