@@ -19,10 +19,12 @@
   Angle 315: Android measures anticlockwise from "left to right", so 315 runs
   top-left to bottom-right. 45 would run the artwork backwards.
 -->
+<!--
+  WHITE, since True Serve Pro (2026-12): "partner app ka logo or image white
+  kro". The shop's app wears a white plate with the coloured T and a PRO tag
+  (scripts/build-launcher-icon.py), so it reads apart from the customer
+  app's teal icon on the same phone.
+-->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:type="linear"
-        android:angle="315"
-        android:startColor="@color/ic_launcher_background"
-        android:endColor="#062E33" />
+    <solid android:color="#FFFFFF" />
 </shape>

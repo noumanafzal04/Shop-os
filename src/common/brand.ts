@@ -38,7 +38,7 @@ export const BRAND = {
    * "Partner" is the only part this app decides. A shopkeeper installing both
    * has to tell them apart in a launcher, and the suffix is what does it.
    */
-  name: productName("Partner"),
+  name: productName("Pro"),
 
   /** The half that is the product; used where "Partner" would be noise. */
   family: PRODUCT.name,
@@ -55,7 +55,7 @@ export const BRAND = {
    * app deliberately does not have. The customer app pays for that with a test
    * comparing the two; this one will need the same guard the day it ships.
    */
-  version: "1.2.1",
+  version: "1.2.2",
 } as const;
 
 /**

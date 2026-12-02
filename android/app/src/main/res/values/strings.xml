@@ -14,5 +14,5 @@
       NOT an identifier: `com.cartze.partner` and `cartze.partner.auth` are
       addresses and keep their spelling — see `PRODUCT`.
     -->
-    <string name="app_name">True Serve Partner</string>
+    <string name="app_name">True Serve Pro</string>
 </resources>

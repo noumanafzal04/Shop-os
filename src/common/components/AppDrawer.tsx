@@ -106,7 +106,7 @@ export function AppDrawer({
   subtitle?: string;
   /** "Taking orders" / "Busy · back at 5:30 pm" — the first thing a shopkeeper checks. */
   status?: DrawerStatus;
-  /** "True Serve Partner · v1.0" under the sign-out. */
+  /** "True Serve Pro · v1.2" under the sign-out. */
   version?: string;
   sections: DrawerSection[];
   footer?: React.ReactNode;

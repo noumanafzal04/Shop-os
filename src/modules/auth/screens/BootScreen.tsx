@@ -124,7 +124,7 @@ export function BootScreen({ onDone }: { onDone?: () => void }) {
       >
         {/* logotype — see SignInScreen. */}
         <Text style={s.wordmark}>{BRAND.family}</Text>
-        <Text style={s.sub}>Partner</Text>
+        <Text style={s.sub}>Pro</Text>
       </Animated.View>
     </View>
   );

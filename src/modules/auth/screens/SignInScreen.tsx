@@ -87,7 +87,7 @@ export function SignInScreen() {
         <BrandMark size={92} barColor="#ffffff" />
         {/* logotype */}
         <Text style={s.wordmark}>{BRAND.family}</Text>
-        <Text style={s.sub}>Partner</Text>
+        <Text style={s.sub}>Pro</Text>
       </View>
       <KeyboardScreen contentStyle={s.content}>
 
