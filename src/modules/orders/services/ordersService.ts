@@ -33,6 +33,9 @@ export interface Order {
   payment_reference?: string | null;
   /** When the shop said the transfer arrived. Null = not checked yet. */
   payment_verified_at?: string | null;
+  /** Set once a rider has handed this order's cash in. */
+  rider_settlement_id?: string | null;
+  delivered_at?: string | null;
   customer_name: string;
   customer_phone: string | null;
   delivery_address: string | null;
@@ -87,6 +90,11 @@ export interface OrderQuery {
   open_only?: boolean;
   search?: string;
   page?: number;
+  /** By the shop's day: today, yesterday, the last seven days. */
+  when?: "today" | "yesterday" | "week";
+  payment?: "cod" | "transfer" | "paid";
+  /** Delivered for cash and still in a rider's pocket. */
+  cash_with_rider?: boolean;
 }
 
 export const ordersService = {
@@ -97,6 +105,9 @@ export const ordersService = {
         ...(q.open_only ? { open_only: 1 } : {}),
         ...(q.search ? { search: q.search } : {}),
         ...(q.page ? { page: q.page } : {}),
+        ...(q.when ? { when: q.when } : {}),
+        ...(q.payment ? { payment: q.payment } : {}),
+        ...(q.cash_with_rider ? { cash_with_rider: 1 } : {}),
       },
     }),
 

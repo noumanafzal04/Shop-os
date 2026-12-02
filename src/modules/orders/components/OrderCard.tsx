@@ -22,9 +22,40 @@ import type { Order } from "../services/ordersService";
  * to the brand colour past fifteen minutes, because that is when an order
  * stops being new and starts being late.
  */
+/**
+ * WHERE AN ORDER IS, AT A GLANCE — a colour per stage on the card's edge and
+ * its chip: waiting for you (amber), being worked (blue), on its way (teal),
+ * done (green), cancelled (red). "order screen list thori colorful according
+ * to orders": a list of forty white cards had to be read line by line.
+ */
+export type OrderTone = "waiting" | "working" | "moving" | "done" | "cancelled";
+
+export function toneOf(status: Order["status"]): OrderTone {
+  switch (status) {
+    case "pending":
+      return "waiting";
+    case "confirmed":
+    case "preparing":
+      return "working";
+    case "ready":
+    case "out_for_delivery":
+      return "moving";
+    case "completed":
+      return "done";
+    default:
+      return "cancelled";
+  }
+}
+
+/** Cash delivered and still in the rider's pocket — not yet handed in. */
+export const cashWithRider = (o: Order): boolean =>
+  o.payment_method === "cod" && !!o.delivered_at && !!o.rider_id && !o.rider_settlement_id;
+
 export function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
   const c = useColors();
   const s = styles(c);
+  const tone = toneOf(order.status);
+  const ink = { waiting: c.warning, working: c.info, moving: c.primaryPressed, done: c.success, cancelled: c.error }[tone];
 
   const waited = minutesSince(order.placed_at);
   const late = waited >= 15;
@@ -32,7 +63,7 @@ export function OrderCard({ order, onPress }: { order: Order; onPress: () => voi
   const delivery = order.fulfillment_type === "delivery";
 
   return (
-    <Touchable onPress={onPress} accessibilityRole="button" style={s.card}>
+    <Touchable onPress={onPress} accessibilityRole="button" style={[s.card, { borderLeftColor: ink }]} testID={`order-${tone}`}>
       <View style={s.top}>
         <View style={s.who}>
           <Text style={s.name} numberOfLines={1}>
@@ -46,8 +77,8 @@ export function OrderCard({ order, onPress }: { order: Order; onPress: () => voi
       </View>
 
       <View style={s.bottom}>
-        <View style={s.chip}>
-          <Text style={s.chipText}>{STATUS_LABEL[order.status]}</Text>
+        <View style={[s.chip, { borderColor: ink }]}>
+          <Text style={[s.chipText, { color: ink }]}>{STATUS_LABEL[order.status]}</Text>
         </View>
 
         {delivery ? (
@@ -75,6 +106,14 @@ export function OrderCard({ order, onPress }: { order: Order; onPress: () => voi
       {delivery && !order.rider_id && order.status === "out_for_delivery" ? (
         <Text style={s.warn}>No rider assigned</Text>
       ) : null}
+
+      {/* HOW IT IS PAID, and where the money is. */}
+      <Text style={s.pay}>
+        {order.payment_method === "transfer"
+          ? order.payment_verified_at ? "Transfer · received" : "Transfer"
+          : order.payment_method === "paid" ? "Paid online" : delivery ? "Cash on delivery" : "Pays at the counter"}
+        {cashWithRider(order) ? " · cash still with the rider" : ""}
+      </Text>
 
       {/* Paid by transfer and not checked yet — the first thing to do with it. */}
       {awaitsTransfer(order) ? (
@@ -105,9 +144,11 @@ const styles = (c: ThemeColors) =>
       borderRadius: 16,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
+      borderLeftWidth: 5,
       padding: spacing.md,
       gap: spacing.sm + 2,
     },
+    pay: { ...typography.small, color: c.textSecondary },
     top: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
     who: { flex: 1, gap: 2 },
     name: { ...typography.h3, fontSize: 17, color: c.text },
@@ -115,6 +156,7 @@ const styles = (c: ThemeColors) =>
     total: { ...typography.h3, fontSize: 17, color: c.text },
     bottom: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
     chip: {
+      borderWidth: 1,
       backgroundColor: c.surfaceAlt,
       paddingHorizontal: spacing.sm + 2,
       paddingVertical: 3,

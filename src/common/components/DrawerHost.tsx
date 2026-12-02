@@ -15,6 +15,7 @@ import {
   SparkleIcon,
   SignOutIcon,
   TagIcon,
+  MotorcycleIcon,
 } from "@cartze/core/ui/icons";
 import { useAuthStore } from "../../stores/authStore";
 import { holds } from "../permissions";
@@ -137,6 +138,17 @@ export function DrawerHost({ children }: { children: React.ReactNode }) {
           onPress: toMoney("MoneyHome"),
         },
       );
+      // Cash on delivery comes back in a rider's pocket: who is holding how
+      // much, and the hand-in that records it. Only where the shop delivers.
+      if (user?.tenant?.features?.delivery) {
+        today.push({
+          key: "riders",
+          label: "Riders & cash",
+          hint: "Who is holding cash, and hand-ins",
+          icon: MotorcycleIcon,
+          onPress: toMoney("Riders"),
+        });
+      }
     }
     if (today.length > 0) out.push({ title: "Today", items: today });
 

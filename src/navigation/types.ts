@@ -62,6 +62,9 @@ export type MoneyStackParamList = {
   ExpenseEntry: undefined;
   Sales: undefined;
   SaleDetail: { id: string };
+  /** Who is holding the shop's cash, and the hand-in for one rider. */
+  Riders: undefined;
+  RiderSettle: { id: string; name: string };
 };
 
 /**
