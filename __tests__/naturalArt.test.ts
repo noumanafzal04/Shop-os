@@ -57,7 +57,9 @@ describe("photographs for the kinds of shop", () => {
     expect(src("src/modules/marketplace/components/PromoCarousel.tsx")).toMatch(/<Image source=\{item\.photo\}/);
     expect(src("src/modules/marketplace/components/HomeHero.tsx")).not.toMatch(/SLIDE_PHOTO|item\.photo/);
     expect(src("src/modules/auth/components/AuthScreen.tsx")).toMatch(/art=\{photo\("burger"\)\}/);
-    expect(src("src/common/ui/Splash.tsx")).toMatch(/assets\/photos\/cat-pizza\.jpg/);
+    // The splash went the other way (USER 2026-12-02, "bht messy"): one
+    // colour, the T and the name — the delivery apps' opening, no photographs.
+    expect(src("src/common/ui/Splash.tsx")).not.toMatch(/assets\/photos\//);
     expect(Object.keys(SLIDE_PHOTO).length).toBeGreaterThanOrEqual(3);
   });
 });

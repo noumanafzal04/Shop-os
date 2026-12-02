@@ -181,3 +181,13 @@ describe("the opening is not snatched away", () => {
     expect(nav).toMatch(/if \(!ready \|\| !introDone \|\| splashGone\) return;/);
   });
 });
+
+describe("the opening is one colour, one mark and one name", () => {
+  it("draws nothing else — no photographs, no dots, no tagline", () => {
+    // "customer app splash bht messy c hai foodpanda ya cheetay ki dekho".
+    expect(splash).not.toMatch(/require\(/);
+    expect(splash).not.toMatch(/styles\.dot\b|styles\.tag\b|styles\.glow\b/);
+    expect(splash).toMatch(/MarkPieceSvg/);
+    expect(splash).toMatch(/\{BRAND\.name\}/);
+  });
+});
